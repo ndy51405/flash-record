@@ -245,21 +245,21 @@ flash-record/
 - [ ] 執行 `npx expo prebuild` / `eas build --profile development` 並於 Android 實機或模擬器跑通 Development Build，確認原生語音辨識與定位 API 可正常呼叫（需 Android SDK 或 EAS 雲端打包）。
 
 ### Phase 1：資料層與中文時間解析引擎 (Day 2)
-- [ ] 實作 `src/db/schema.ts` 與 `src/db/recordRepository.ts`（支援新增、列表、關鍵字搜尋、編輯、刪除、座標背景回填）。
-- [ ] 實作 `src/services/timeParser.ts`（涵蓋相對時間、中文數字轉換、時段推斷、時間詞剝離與空字串防呆）。
-- [ ] 撰寫 `timeParser.test.ts`（至少 20 組常見台灣中文口語與邊界案例），確保測試全數通過。
+- [x] 實作 `src/db/schema.ts` 與 `src/db/recordRepository.ts`（支援新增、列表、關鍵字搜尋、編輯、刪除、座標背景回填）。
+- [x] 實作 `src/services/timeParser.ts`（涵蓋相對時間、中文數字轉換、時段推斷、時間詞剝離與空字串防呆）。
+- [x] 撰寫 `timeParser.test.ts`（至少 20 組常見台灣中文口語與邊界案例），確保測試全數通過。
 
 ### Phase 2：極速錄音引擎與 GPS 預熱服務 (Day 3–4)
-- [ ] 實作 `src/services/speechService.ts`：支援 `zh-TW` 辨識、partial results 串流、靜音 1.5~2 秒自動結束、5 秒無語音自動關閉。
-- [ ] 實作 `src/services/locationService.ts`：啟動預熱、LastKnown 保底、6 秒背景精準回填與逾時處理。
-- [ ] 串接 AppState 生命週期（冷啟動自動錄音、背景逾 30 秒喚醒自動錄音）。
+- [x] 實作 `src/services/speechService.ts`：支援 `zh-TW` 辨識、partial results 串流、靜音 1.5~2 秒自動結束、5 秒無語音自動關閉。
+- [x] 實作 `src/services/locationService.ts`：啟動預熱、LastKnown 保底、6 秒背景精準回填與逾時處理。
+- [x] 串接 AppState 生命週期（冷啟動自動錄音、背景逾 30 秒喚醒自動錄音）。
 
 ### Phase 3：核心 UI 與使用者體驗打磨 (Day 5–6)
-- [ ] 實作主畫面極簡日期分組時間軸 (`SectionList`)、頂部即時搜尋列、`+` 手動新增與 `?` 說明頁入口（主畫面無多餘教學文字）。
-- [ ] 實作 `RecordingOverlay`（動態聲波回饋、即時轉錄文字、立即完成/取消按鈕）。
-- [ ] 實作 `RecordEditorModal`（支援編輯文字、調整事件日期時間、手動打字新增、刪除確認）。
-- [ ] 實作獨立使用說明頁 `app/help.tsx`（收納操作指南、口語時間範例、GPS 狀態圖示說明與權限設定入口）。
-- [ ] 實作存檔後 Snackbar（附帶「編輯」快捷鍵）與點擊座標複製功能。
+- [x] 實作主畫面極簡日期分組時間軸 (`SectionList`)、頂部即時搜尋列、`+` 手動新增與 `?` 說明頁入口（主畫面無多餘教學文字）。
+- [x] 實作 `RecordingOverlay`（動態聲波回饋、即時轉錄文字、立即完成/取消按鈕）。
+- [x] 實作 `RecordEditorModal`（支援編輯文字、調整事件日期時間、手動打字新增、刪除確認）。
+- [x] 實作獨立使用說明頁 `app/help.tsx`（收納操作指南、口語時間範例、GPS 狀態圖示說明與權限設定入口）。
+- [x] 實作存檔後 Snackbar（附帶「編輯」快捷鍵）與點擊座標複製功能。
 
 ### Phase 4：效能調校與實機邊界測試 (Day 7)
 - [ ] 量測冷啟動至開始收音之延遲（目標：中階手機 < 1.2 秒進入可說話狀態）。

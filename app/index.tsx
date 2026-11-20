@@ -1,22 +1,332 @@
-import { Link } from "expo-router";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Link } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AppState,
+  Linking,
+  SectionList,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EmptyState } from '../src/components/EmptyState';
+import { RecordCard } from '../src/components/RecordCard';
+import {
+  RecordEditorModal,
+  type RecordEditorSavePayload,
+} from '../src/components/RecordEditorModal';
+import { RecordingOverlay } from '../src/components/RecordingOverlay';
+import { useRecordStore } from '../src/store/useRecordStore';
+import type { RecordItem, RecordSection } from '../src/types/record';
+import { formatTimeHHMM, groupRecordsByDate } from '../src/utils/dateGrouping';
+
+const SEARCH_DEBOUNCE_MS = 150;
+const SNACKBAR_DURATION_MS = 3000;
+
+function MicGlyph() {
+  return (
+    <View style={styles.micGlyph}>
+      <View style={styles.micHead} />
+      <View style={styles.micArc} />
+      <View style={styles.micStem} />
+    </View>
+  );
+}
 
 export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
+
+  const records = useRecordStore((s) => s.records);
+  const searchQuery = useRecordStore((s) => s.searchQuery);
+  const isLoading = useRecordStore((s) => s.isLoading);
+  const recordingState = useRecordStore((s) => s.recordingState);
+  const partialTranscript = useRecordStore((s) => s.partialTranscript);
+  const volumeLevel = useRecordStore((s) => s.volumeLevel);
+  const micPermissionDenied = useRecordStore((s) => s.micPermissionDenied);
+  const speechError = useRecordStore((s) => s.speechError);
+  const lastSavedRecord = useRecordStore((s) => s.lastSavedRecord);
+
+  const loadRecords = useRecordStore((s) => s.loadRecords);
+  const setSearchQuery = useRecordStore((s) => s.setSearchQuery);
+  const startVoiceSession = useRecordStore((s) => s.startVoiceSession);
+  const finishVoiceSession = useRecordStore((s) => s.finishVoiceSession);
+  const cancelVoiceSession = useRecordStore((s) => s.cancelVoiceSession);
+  const addManualRecord = useRecordStore((s) => s.addManualRecord);
+  const editRecord = useRecordStore((s) => s.editRecord);
+  const removeRecord = useRecordStore((s) => s.removeRecord);
+  const dismissSnackbar = useRecordStore((s) => s.dismissSnackbar);
+  const clearSpeechError = useRecordStore((s) => s.clearSpeechError);
+  const handleAppStateChange = useRecordStore((s) => s.handleAppStateChange);
+
+  const [inputQuery, setInputQuery] = useState(searchQuery);
+  const [editorVisible, setEditorVisible] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<RecordItem | null>(null);
+  const didMountSearchRef = useRef(false);
+
+  // AppState lifecycle listener for warm resume (>30s background -> auto-record)
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      handleAppStateChange(nextState);
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [handleAppStateChange]);
+
+  // Debounced search (150ms)
+  useEffect(() => {
+    if (!didMountSearchRef.current) {
+      didMountSearchRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      setSearchQuery(inputQuery);
+      void loadRecords(inputQuery);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [inputQuery, setSearchQuery, loadRecords]);
+
+  // Auto-dismiss snackbar after 3s
+  useEffect(() => {
+    if (!lastSavedRecord) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      dismissSnackbar();
+    }, SNACKBAR_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [lastSavedRecord, dismissSnackbar]);
+
+  const sections: RecordSection[] = useMemo(
+    () => groupRecordsByDate(records),
+    [records],
+  );
+
+  const handleOpenManualAdd = useCallback(() => {
+    if (recordingState === 'listening') {
+      cancelVoiceSession();
+    }
+    clearSpeechError();
+    setEditingRecord(null);
+    setEditorVisible(true);
+  }, [recordingState, cancelVoiceSession, clearSpeechError]);
+
+  const handleOpenEdit = useCallback((record: RecordItem) => {
+    setEditingRecord(record);
+    setEditorVisible(true);
+  }, []);
+
+  const handleSaveEditor = useCallback(
+    async (payload: RecordEditorSavePayload) => {
+      if (payload.id) {
+        await editRecord(payload.id, {
+          content: payload.content,
+          occurredAt: payload.occurredAt,
+          isTimeSpecified: payload.isTimeSpecified,
+        });
+      } else {
+        await addManualRecord(
+          payload.content,
+          payload.occurredAt,
+          payload.isTimeSpecified,
+        );
+      }
+    },
+    [editRecord, addManualRecord],
+  );
+
+  const handleEditFromSnackbar = useCallback(() => {
+    if (!lastSavedRecord) {
+      return;
+    }
+    const target = lastSavedRecord;
+    dismissSnackbar();
+    setEditingRecord(target);
+    setEditorVisible(true);
+  }, [lastSavedRecord, dismissSnackbar]);
+
+  const emptyVariant =
+    searchQuery.trim().length > 0
+      ? 'search'
+      : micPermissionDenied
+        ? 'micDenied'
+        : 'empty';
+
+  const showListeningOverlay = recordingState === 'listening';
+  const showSnackbar = lastSavedRecord !== null && !showListeningOverlay;
+
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Flash Record</Text>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      {/* Minimal top search & action bar */}
+      <View style={styles.topBar}>
+        <View style={styles.searchContainer}>
+          <TextInput
+            style={styles.searchInput}
+            value={inputQuery}
+            onChangeText={setInputQuery}
+            placeholder="搜尋紀錄"
+            placeholderTextColor="#9CA3AF"
+            returnKeyType="search"
+            clearButtonMode="never"
+          />
+          {inputQuery.length > 0 ? (
+            <TouchableOpacity
+              style={styles.clearButton}
+              onPress={() => setInputQuery('')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel="清除搜尋"
+            >
+              <Text style={styles.clearButtonText}>×</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        <TouchableOpacity
+          style={styles.iconButton}
+          onPress={handleOpenManualAdd}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="手動新增"
+        >
+          <Text style={styles.iconText}>+</Text>
+        </TouchableOpacity>
+
         <Link href="/help" asChild>
-          <TouchableOpacity style={styles.iconButton} accessibilityLabel="使用說明">
+          <TouchableOpacity
+            style={styles.iconButton}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="使用說明"
+          >
             <Text style={styles.iconText}>?</Text>
           </TouchableOpacity>
         </Link>
       </View>
 
-      <View style={styles.body}>
-        <Text style={styles.placeholder}>尚無行程紀錄</Text>
-      </View>
+      {/* Compact mic denied strip when records already exist */}
+      {micPermissionDenied && records.length > 0 ? (
+        <View style={styles.compactBanner}>
+          <Text style={styles.compactBannerText}>尚未開啟麥克風權限</Text>
+          <TouchableOpacity
+            style={styles.compactBannerAction}
+            onPress={() => {
+              void Linking.openSettings();
+            }}
+            activeOpacity={0.75}
+          >
+            <Text style={styles.compactBannerActionText}>設定</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {/* Compact speech error strip */}
+      {speechError ? (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorBannerText} numberOfLines={2}>
+            {speechError}
+          </Text>
+          <TouchableOpacity
+            style={styles.errorAction}
+            onPress={handleOpenManualAdd}
+            activeOpacity={0.75}
+          >
+            <Text style={styles.errorActionText}>手動輸入</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={clearSpeechError}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel="關閉提示"
+          >
+            <Text style={styles.errorDismissText}>×</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {/* Timeline */}
+      <SectionList<RecordItem, RecordSection>
+        sections={sections}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <RecordCard record={item} onPress={handleOpenEdit} />
+        )}
+        renderSectionHeader={({ section }) => (
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionHeaderText}>{section.title}</Text>
+          </View>
+        )}
+        ListEmptyComponent={
+          !isLoading ? (
+            <EmptyState
+              variant={emptyVariant}
+              onOpenManualAdd={handleOpenManualAdd}
+            />
+          ) : undefined
+        }
+        contentContainerStyle={[
+          styles.listContent,
+          sections.length === 0 && styles.listContentEmpty,
+        ]}
+        stickySectionHeadersEnabled
+        keyboardShouldPersistTaps="handled"
+      />
+
+      {/* Bottom Snackbar on save */}
+      {showSnackbar ? (
+        <View
+          style={[
+            styles.snackbar,
+            { bottom: Math.max(insets.bottom, 16) + 8 },
+          ]}
+        >
+          <Text style={styles.snackbarText} numberOfLines={1}>
+            已紀錄 · {formatTimeHHMM(lastSavedRecord.occurredAt)}
+          </Text>
+          <TouchableOpacity
+            onPress={handleEditFromSnackbar}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={styles.snackbarAction}>編輯</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {/* Floating Mic FAB */}
+      {!showListeningOverlay ? (
+        <TouchableOpacity
+          style={[
+            styles.fab,
+            { bottom: Math.max(insets.bottom, 16) + (showSnackbar ? 68 : 8) },
+          ]}
+          onPress={() => {
+            void startVoiceSession();
+          }}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="開始語音錄音"
+        >
+          <MicGlyph />
+        </TouchableOpacity>
+      ) : null}
+
+      {/* Minimal Recording Overlay */}
+      <RecordingOverlay
+        visible={showListeningOverlay}
+        partialTranscript={partialTranscript}
+        volumeLevel={volumeLevel}
+        onCancel={cancelVoiceSession}
+        onFinish={finishVoiceSession}
+      />
+
+      {/* Edit / Manual Add Modal */}
+      <RecordEditorModal
+        visible={editorVisible}
+        record={editingRecord}
+        onClose={() => setEditorVisible(false)}
+        onSave={handleSaveEditor}
+        onDelete={removeRecord}
+      />
     </SafeAreaView>
   );
 }
@@ -24,42 +334,202 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: '#FFFFFF',
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#E5E7EB",
+    borderBottomColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
   },
-  title: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#111827",
+  searchContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 12,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    color: '#111827',
+    paddingVertical: 0,
+  },
+  clearButton: {
+    marginLeft: 6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#D1D5DB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  clearButtonText: {
+    fontSize: 14,
+    lineHeight: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   iconButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "#F3F4F6",
-    alignItems: "center",
-    justifyContent: "center",
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#374151",
+    fontSize: 19,
+    fontWeight: '600',
+    color: '#374151',
   },
-  body: {
+  compactBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: '#FEF3C7',
+  },
+  compactBannerText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#92400E',
+  },
+  compactBannerAction: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#F59E0B',
+  },
+  compactBannerActionText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: '#FEF2F2',
+  },
+  errorBannerText: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
+    fontSize: 13,
+    color: '#991B1B',
   },
-  placeholder: {
-    fontSize: 15,
-    color: "#9CA3AF",
+  errorAction: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#DC2626',
+  },
+  errorActionText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  errorDismissText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#991B1B',
+    paddingHorizontal: 4,
+  },
+  sectionHeader: {
+    backgroundColor: '#F9FAFB',
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E7EB',
+  },
+  sectionHeaderText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#6B7280',
+  },
+  listContent: {
+    paddingBottom: 112,
+  },
+  listContentEmpty: {
+    flexGrow: 1,
+  },
+  snackbar: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#1F2937',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
+    elevation: 8,
+    zIndex: 20,
+  },
+  snackbarText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#FFFFFF',
+    marginRight: 12,
+  },
+  snackbarAction: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#60A5FA',
+  },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#2563EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#2563EB',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.32,
+    shadowRadius: 12,
+    elevation: 8,
+    zIndex: 15,
+  },
+  micGlyph: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micHead: {
+    width: 10,
+    height: 15,
+    borderRadius: 5,
+    backgroundColor: '#FFFFFF',
+  },
+  micArc: {
+    width: 18,
+    height: 10,
+    marginTop: -6,
+    borderBottomLeftRadius: 9,
+    borderBottomRightRadius: 9,
+    borderWidth: 2,
+    borderTopWidth: 0,
+    borderColor: '#FFFFFF',
+  },
+  micStem: {
+    width: 2,
+    height: 4,
+    backgroundColor: '#FFFFFF',
   },
 });
