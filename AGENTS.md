@@ -25,7 +25,7 @@ Run lint and typecheck before declaring any task done.
 
 ## Navigation & Routing
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
+- Use **Expo Router** for all navigation. Routes live in `app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) in `src/`.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
@@ -39,3 +39,12 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Documentation & Tutorial Updates
+
+- After completing each development phase (Phase 0, Phase 1, Phase 2, etc.), append a new section to `TUTORIAL.md`.
+- Target audience: engineers who have only built web applications and have no prior mobile app development experience.
+- For each phase, clearly explain:
+  1. Every newly added or significantly modified file and its role in the project.
+  2. How the implemented features work under the hood, using web development analogies where helpful (e.g., browser APIs vs. native modules, Next.js routing vs. Expo Router, IndexedDB/localStorage vs. SQLite).
+- Keep `README.md` concise and free of emojis.
