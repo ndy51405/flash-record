@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "Flash Record",
+    "slug": "flash-record",
+    "scheme": "flash-record",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.flashrecord.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "允許 Flash Record 使用麥克風以立即錄製語音行程紀錄。",
+        "NSSpeechRecognitionUsageDescription": "允許 Flash Record 使用語音辨識將您的語音轉為文字紀錄。",
+        "NSLocationWhenInUseUsageDescription": "允許 Flash Record 在紀錄行程時取得目前 GPS 座標。"
+      }
+    },
+    "android": {
+      "package": "com.flashrecord.app",
+      "permissions": [
+        "RECORD_AUDIO",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "允許 Flash Record 使用麥克風以立即錄製語音行程紀錄。",
+          "speechRecognitionPermission": "允許 Flash Record 使用語音辨識將您的語音轉為文字紀錄。",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "允許 Flash Record 在紀錄行程時取得目前 GPS 座標。"
+        }
+      ],
+      "expo-sqlite",
+      "@react-native-community/datetimepicker"
+    ]
+  }
+}
