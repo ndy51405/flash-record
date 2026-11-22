@@ -17,7 +17,7 @@
       }
     },
     "android": {
-      "package": "com.flashrecord.app",
+      "package": "com.ndy51405.flashrecord.app",
       "permissions": [
         "RECORD_AUDIO",
         "ACCESS_FINE_LOCATION",
