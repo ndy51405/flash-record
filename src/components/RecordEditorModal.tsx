@@ -9,6 +9,7 @@ import {
   Linking,
   Modal,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -174,12 +175,10 @@ export function RecordEditorModal({
       visible={visible}
       animationType="slide"
       transparent
+      statusBarTranslucent
       onRequestClose={onClose}
     >
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoidingView style={styles.overlay} behavior="padding">
         <TouchableOpacity
           style={styles.dismissArea}
           activeOpacity={1}
@@ -220,7 +219,13 @@ export function RecordEditorModal({
             </TouchableOpacity>
           </View>
 
-          <TextInput
+          <ScrollView
+            contentContainerStyle={styles.sheetBody}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
+            <TextInput
             style={styles.textInput}
             value={content}
             onChangeText={setContent}
@@ -339,6 +344,7 @@ export function RecordEditorModal({
               <Text style={styles.deleteButtonText}>刪除紀錄</Text>
             </TouchableOpacity>
           ) : null}
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -360,6 +366,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     paddingHorizontal: 20,
     paddingTop: 16,
+    maxHeight: '88%',
+    gap: 16,
+  },
+  sheetBody: {
     gap: 16,
   },
   header: {

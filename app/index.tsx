@@ -493,7 +493,7 @@ const styles = StyleSheet.create({
   },
   fab: {
     position: 'absolute',
-    right: 20,
+    alignSelf: 'center',
     width: 60,
     height: 60,
     borderRadius: 30,
