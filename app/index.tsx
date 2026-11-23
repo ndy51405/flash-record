@@ -18,6 +18,7 @@ import {
   type RecordEditorSavePayload,
 } from '../src/components/RecordEditorModal';
 import { RecordingOverlay } from '../src/components/RecordingOverlay';
+import { ViewModeSwitcher } from '../src/components/ViewModeSwitcher';
 import { useRecordStore } from '../src/store/useRecordStore';
 import type { RecordItem, RecordSection } from '../src/types/record';
 import { formatTimeHHMM, groupRecordsByDate } from '../src/utils/dateGrouping';
@@ -290,6 +291,14 @@ export default function HomeScreen() {
             <Text style={styles.snackbarAction}>編輯</Text>
           </TouchableOpacity>
         </View>
+      ) : null}
+
+      {/* Bottom-left Map / List switcher */}
+      {!showListeningOverlay ? (
+        <ViewModeSwitcher
+          activeMode="list"
+          bottomOffset={Math.max(insets.bottom, 16) + (showSnackbar ? 68 : 14)}
+        />
       ) : null}
 
       {/* Floating Mic FAB */}

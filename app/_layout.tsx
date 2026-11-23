@@ -15,6 +15,7 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <Stack>
         <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="map" options={{ headerShown: false }} />
         <Stack.Screen
           name="help"
           options={{
