@@ -121,17 +121,30 @@ export default function HomeScreen() {
 
   const handleSaveEditor = useCallback(
     async (payload: RecordEditorSavePayload) => {
+      const locationPatch =
+        payload.locationStatus !== undefined
+          ? {
+              latitude: payload.latitude ?? null,
+              longitude: payload.longitude ?? null,
+              accuracy: payload.accuracy ?? null,
+              locationCapturedAt: payload.locationCapturedAt ?? null,
+              locationStatus: payload.locationStatus,
+            }
+          : undefined;
+
       if (payload.id) {
         await editRecord(payload.id, {
           content: payload.content,
           occurredAt: payload.occurredAt,
           isTimeSpecified: payload.isTimeSpecified,
+          ...locationPatch,
         });
       } else {
         await addManualRecord(
           payload.content,
           payload.occurredAt,
           payload.isTimeSpecified,
+          locationPatch,
         );
       }
     },

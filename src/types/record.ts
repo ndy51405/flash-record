@@ -2,6 +2,7 @@ export type LocationStatus =
   | 'pending'
   | 'cached'
   | 'precise'
+  | 'manual'
   | 'denied'
   | 'unavailable';
 
@@ -40,6 +41,11 @@ export interface UpdateRecordInput {
   content?: string;
   occurredAt?: number;
   isTimeSpecified?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  accuracy?: number | null;
+  locationCapturedAt?: number | null;
+  locationStatus?: LocationStatus;
 }
 
 export interface UpdateLocationInput {
