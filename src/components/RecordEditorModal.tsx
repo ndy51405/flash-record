@@ -4,6 +4,7 @@ import DateTimePicker, {
 import * as Clipboard from 'expo-clipboard';
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Linking,
@@ -17,14 +18,21 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { RecordItem } from '../types/record';
+import { captureCurrentLocationOnce } from '../services/locationService';
+import type { LocationStatus, RecordItem } from '../types/record';
 import { formatTimeHHMM } from '../utils/dateGrouping';
+import { MapPickerModal } from './MapPickerModal';
 
 export interface RecordEditorSavePayload {
   id?: string;
   content: string;
   occurredAt: number;
   isTimeSpecified: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  accuracy?: number | null;
+  locationCapturedAt?: number | null;
+  locationStatus?: LocationStatus;
 }
 
 export interface RecordEditorModalProps {
@@ -55,6 +63,21 @@ export function RecordEditorModal({
   const [hasTimeChanged, setHasTimeChanged] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [copiedCoords, setCopiedCoords] = useState(false);
+  const [draftLatitude, setDraftLatitude] = useState<number | null>(null);
+  const [draftLongitude, setDraftLongitude] = useState<number | null>(null);
+  const [draftAccuracy, setDraftAccuracy] = useState<number | null>(null);
+  const [draftLocationCapturedAt, setDraftLocationCapturedAt] = useState<
+    number | null
+  >(null);
+  const [draftLocationStatus, setDraftLocationStatus] =
+    useState<LocationStatus>('unavailable');
+  const [hasLocationChanged, setHasLocationChanged] = useState(false);
+  const [isFetchingGps, setIsFetchingGps] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [gpsErrorReason, setGpsErrorReason] = useState<
+    'permission_denied' | 'services_disabled' | 'unavailable' | null
+  >(null);
+  const [mapPickerVisible, setMapPickerVisible] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -62,13 +85,28 @@ export function RecordEditorModal({
       if (record) {
         setContent(record.content);
         setOccurredAt(new Date(record.occurredAt));
+        setDraftLatitude(record.latitude);
+        setDraftLongitude(record.longitude);
+        setDraftAccuracy(record.accuracy);
+        setDraftLocationCapturedAt(record.locationCapturedAt);
+        setDraftLocationStatus(record.locationStatus);
       } else {
         setContent('');
         setOccurredAt(new Date());
+        setDraftLatitude(null);
+        setDraftLongitude(null);
+        setDraftAccuracy(null);
+        setDraftLocationCapturedAt(null);
+        setDraftLocationStatus('unavailable');
       }
       setHasTimeChanged(false);
+      setHasLocationChanged(false);
       setIsSaving(false);
       setCopiedCoords(false);
+      setIsFetchingGps(false);
+      setGpsError(null);
+      setGpsErrorReason(null);
+      setMapPickerVisible(false);
     }
   }, [visible, record]);
 
@@ -126,6 +164,15 @@ export function RecordEditorModal({
         isTimeSpecified: record
           ? record.isTimeSpecified || hasTimeChanged
           : hasTimeChanged,
+        ...(hasLocationChanged
+          ? {
+              latitude: draftLatitude,
+              longitude: draftLongitude,
+              accuracy: draftAccuracy,
+              locationCapturedAt: draftLocationCapturedAt,
+              locationStatus: draftLocationStatus,
+            }
+          : {}),
       });
       onClose();
     } finally {
@@ -152,10 +199,10 @@ export function RecordEditorModal({
   };
 
   const handleCopyCoords = async () => {
-    if (!record || record.latitude === null || record.longitude === null) {
+    if (draftLatitude === null || draftLongitude === null) {
       return;
     }
-    const text = `${record.latitude.toFixed(6)}, ${record.longitude.toFixed(6)}`;
+    const text = `${draftLatitude.toFixed(6)}, ${draftLongitude.toFixed(6)}`;
     await Clipboard.setStringAsync(text);
     setCopiedCoords(true);
     if (copyTimerRef.current) {
@@ -166,9 +213,58 @@ export function RecordEditorModal({
     }, 1500);
   };
 
+  const handleFetchCurrentGps = async () => {
+    if (isFetchingGps) {
+      return;
+    }
+    setIsFetchingGps(true);
+    setGpsError(null);
+    setGpsErrorReason(null);
+    try {
+      const result = await captureCurrentLocationOnce();
+      if (
+        result.ok &&
+        result.snapshot.latitude !== null &&
+        result.snapshot.longitude !== null
+      ) {
+        setDraftLatitude(result.snapshot.latitude);
+        setDraftLongitude(result.snapshot.longitude);
+        setDraftAccuracy(result.snapshot.accuracy);
+        setDraftLocationCapturedAt(
+          result.snapshot.locationCapturedAt ?? Date.now(),
+        );
+        setDraftLocationStatus(result.snapshot.locationStatus);
+        setHasLocationChanged(true);
+      } else {
+        setGpsError(result.message ?? '無法取得目前 GPS 座標');
+        setGpsErrorReason(result.reason ?? 'unavailable');
+      }
+    } catch {
+      setGpsError('無法取得目前 GPS 座標');
+      setGpsErrorReason('unavailable');
+    } finally {
+      setIsFetchingGps(false);
+    }
+  };
+
+  const handleMapConfirm = (lat: number, lng: number) => {
+    setDraftLatitude(lat);
+    setDraftLongitude(lng);
+    setDraftAccuracy(null);
+    setDraftLocationCapturedAt(Date.now());
+    setDraftLocationStatus('manual');
+    setHasLocationChanged(true);
+    setGpsError(null);
+    setGpsErrorReason(null);
+    setMapPickerVisible(false);
+  };
+
   const canSave = content.trim().length > 0 && !isSaving;
-  const hasCoords =
-    record !== null && record.latitude !== null && record.longitude !== null;
+  const hasCoords = draftLatitude !== null && draftLongitude !== null;
+  const showPermissionSettings =
+    !hasCoords &&
+    (gpsErrorReason === 'permission_denied' ||
+      (!hasLocationChanged && record?.locationStatus === 'denied'));
 
   return (
     <Modal
@@ -297,43 +393,81 @@ export function RecordEditorModal({
             )}
           </View>
 
-          {hasCoords ? (
+          <View style={styles.gpsSection}>
             <View style={styles.row}>
               <View style={styles.coordInfo}>
                 <Text style={styles.rowLabel}>GPS 座標</Text>
-                <Text style={styles.coordText}>
-                  {record.latitude!.toFixed(6)}, {record.longitude!.toFixed(6)}
-                  {record.accuracy !== null
-                    ? ` (±${Math.round(record.accuracy)}m)`
-                    : ''}
-                </Text>
+                {hasCoords ? (
+                  <Text style={styles.coordText}>
+                    {draftLatitude!.toFixed(6)}, {draftLongitude!.toFixed(6)}
+                    {draftAccuracy !== null
+                      ? ` (±${Math.round(draftAccuracy)}m)`
+                      : draftLocationStatus === 'manual'
+                        ? ' (手動選取)'
+                        : ''}
+                  </Text>
+                ) : (
+                  <Text style={styles.mutedLabel}>尚未紀錄 GPS</Text>
+                )}
               </View>
+              {hasCoords ? (
+                <TouchableOpacity
+                  style={styles.chip}
+                  onPress={() => {
+                    void handleCopyCoords();
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.chipText}>
+                    {copiedCoords ? '已複製' : '複製'}
+                  </Text>
+                </TouchableOpacity>
+              ) : showPermissionSettings ? (
+                <TouchableOpacity
+                  style={styles.chip}
+                  onPress={() => {
+                    void Linking.openSettings();
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.chipText}>開啟設定</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            <View style={styles.gpsActions}>
               <TouchableOpacity
-                style={styles.chip}
+                style={[
+                  styles.gpsActionButton,
+                  isFetchingGps && styles.gpsActionButtonDisabled,
+                ]}
                 onPress={() => {
-                  void handleCopyCoords();
+                  void handleFetchCurrentGps();
                 }}
-                activeOpacity={0.7}
+                disabled={isFetchingGps}
+                activeOpacity={0.75}
               >
-                <Text style={styles.chipText}>
-                  {copiedCoords ? '已複製' : '複製'}
+                {isFetchingGps ? (
+                  <ActivityIndicator size="small" color="#2563EB" />
+                ) : null}
+                <Text style={styles.gpsActionButtonText}>
+                  {isFetchingGps ? '定位中...' : '抓取目前 GPS'}
                 </Text>
               </TouchableOpacity>
-            </View>
-          ) : record?.locationStatus === 'denied' ? (
-            <View style={styles.row}>
-              <Text style={styles.mutedLabel}>未開啟定位權限</Text>
+
               <TouchableOpacity
-                style={styles.chip}
-                onPress={() => {
-                  void Linking.openSettings();
-                }}
-                activeOpacity={0.7}
+                style={styles.gpsActionButton}
+                onPress={() => setMapPickerVisible(true)}
+                activeOpacity={0.75}
               >
-                <Text style={styles.chipText}>開啟設定</Text>
+                <Text style={styles.gpsActionButtonText}>從地圖選擇</Text>
               </TouchableOpacity>
             </View>
-          ) : null}
+
+            {gpsError ? (
+              <Text style={styles.gpsErrorText}>{gpsError}</Text>
+            ) : null}
+          </View>
 
           {record && onDelete ? (
             <TouchableOpacity
@@ -347,6 +481,14 @@ export function RecordEditorModal({
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
+
+      <MapPickerModal
+        visible={mapPickerVisible}
+        initialLatitude={draftLatitude}
+        initialLongitude={draftLongitude}
+        onConfirm={handleMapConfirm}
+        onCancel={() => setMapPickerVisible(false)}
+      />
     </Modal>
   );
 }
@@ -447,6 +589,37 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontVariant: ['tabular-nums'],
     color: '#6B7280',
+  },
+  gpsSection: {
+    gap: 10,
+  },
+  gpsActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  gpsActionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  gpsActionButtonDisabled: {
+    opacity: 0.7,
+  },
+  gpsActionButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#2563EB',
+  },
+  gpsErrorText: {
+    fontSize: 12,
+    color: '#DC2626',
   },
   deleteButton: {
     marginTop: 4,

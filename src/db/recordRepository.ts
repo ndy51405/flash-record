@@ -27,6 +27,7 @@ const VALID_LOCATION_STATUSES: ReadonlySet<string> = new Set<LocationStatus>([
   'pending',
   'cached',
   'precise',
+  'manual',
   'denied',
   'unavailable',
 ]);
@@ -199,7 +200,7 @@ export async function updateRecord(
 ): Promise<RecordItem | null> {
   const db = await initDatabase();
   const setClauses: string[] = [];
-  const params: (string | number)[] = [];
+  const params: (string | number | null)[] = [];
 
   if (patch.content !== undefined) {
     setClauses.push('content = ?');
@@ -212,6 +213,26 @@ export async function updateRecord(
   if (patch.isTimeSpecified !== undefined) {
     setClauses.push('is_time_specified = ?');
     params.push(patch.isTimeSpecified ? 1 : 0);
+  }
+  if (patch.latitude !== undefined) {
+    setClauses.push('latitude = ?');
+    params.push(patch.latitude);
+  }
+  if (patch.longitude !== undefined) {
+    setClauses.push('longitude = ?');
+    params.push(patch.longitude);
+  }
+  if (patch.accuracy !== undefined) {
+    setClauses.push('accuracy = ?');
+    params.push(patch.accuracy);
+  }
+  if (patch.locationCapturedAt !== undefined) {
+    setClauses.push('location_captured_at = ?');
+    params.push(patch.locationCapturedAt);
+  }
+  if (patch.locationStatus !== undefined) {
+    setClauses.push('location_status = ?');
+    params.push(patch.locationStatus);
   }
 
   if (setClauses.length > 0) {

@@ -22,7 +22,11 @@ import {
   type SpeechSessionHandle,
 } from '../services/speechService';
 import { parseSpokenTime } from '../services/timeParser';
-import type { RecordItem, UpdateRecordInput } from '../types/record';
+import type {
+  RecordItem,
+  UpdateLocationInput,
+  UpdateRecordInput,
+} from '../types/record';
 
 export type RecordingState = 'idle' | 'listening' | 'saving';
 
@@ -51,7 +55,8 @@ export interface RecordStoreState {
   addManualRecord: (
     content: string,
     occurredAt: number,
-    isTimeSpecified: boolean
+    isTimeSpecified: boolean,
+    location?: UpdateLocationInput
   ) => Promise<RecordItem | null>;
   editRecord: (
     id: string,
@@ -390,13 +395,14 @@ export const useRecordStore = create<RecordStoreState>((set, get) => {
     addManualRecord: async (
       content: string,
       occurredAt: number,
-      isTimeSpecified: boolean
+      isTimeSpecified: boolean,
+      location?: UpdateLocationInput
     ) => {
       const trimmed = content.trim();
       if (!trimmed) return null;
 
-      const warmup = startLocationWarmup();
-      const initialLoc = warmup.getBestSnapshot();
+      const warmup = location ? null : startLocationWarmup();
+      const initialLoc = location ?? warmup!.getBestSnapshot();
 
       const saved = await createRecord({
         content: trimmed,
@@ -420,7 +426,9 @@ export const useRecordStore = create<RecordStoreState>((set, get) => {
         };
       });
 
-      scheduleLocationBackfill(saved.id, initialLoc, warmup, applyLocationToState);
+      if (warmup) {
+        scheduleLocationBackfill(saved.id, initialLoc, warmup, applyLocationToState);
+      }
       return saved;
     },
 
