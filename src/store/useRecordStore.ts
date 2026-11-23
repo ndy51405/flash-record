@@ -92,7 +92,8 @@ function scheduleLocationBackfill(
 ): void {
   if (
     initialSnapshot.locationStatus === 'precise' ||
-    initialSnapshot.locationStatus === 'denied'
+    initialSnapshot.locationStatus === 'denied' ||
+    initialSnapshot.locationStatus === 'unavailable'
   ) {
     return;
   }

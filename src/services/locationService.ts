@@ -12,6 +12,18 @@ export interface LocationPermissionResult {
 
 export type LocationSnapshot = UpdateLocationInput;
 
+export type CaptureLocationErrorReason =
+  | 'permission_denied'
+  | 'services_disabled'
+  | 'unavailable';
+
+export interface CaptureLocationResult {
+  ok: boolean;
+  snapshot: LocationSnapshot;
+  reason?: CaptureLocationErrorReason;
+  message?: string;
+}
+
 export interface LocationWarmupHandle {
   /** Synchronous read of the best location snapshot available right now. */
   getBestSnapshot: () => LocationSnapshot;
@@ -75,10 +87,19 @@ export async function requestLocationPermission(): Promise<LocationPermissionRes
   }
 }
 
+export async function isLocationServicesEnabled(): Promise<boolean> {
+  try {
+    return await Location.hasServicesEnabledAsync();
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Two-phase non-blocking GPS warmup per PLAN.md Section 4.2:
- * 1. Checks foreground location permission (if denied -> status 'denied').
- * 2. In parallel fetches getLastKnownPositionAsync({ maxAge: 180000 }) ('cached')
+ * 1. Checks foreground location permission (if denied -> status 'denied', no dialog).
+ * 2. Checks device location services (if disabled -> status 'unavailable', no dialog).
+ * 3. In parallel fetches getLastKnownPositionAsync({ maxAge: 180000 }) ('cached')
  *    and getCurrentPositionAsync({ accuracy: Balanced }) with a 6s timeout ('precise').
  */
 export function startLocationWarmup(): LocationWarmupHandle {
@@ -99,6 +120,14 @@ export function startLocationWarmup(): LocationWarmupHandle {
 
     if (!perm.granted) {
       bestSnapshot = emptySnapshot('denied');
+      return bestSnapshot;
+    }
+
+    const servicesEnabled = await isLocationServicesEnabled();
+    if (cancelled) return null;
+
+    if (!servicesEnabled) {
+      bestSnapshot = emptySnapshot('unavailable');
       return bestSnapshot;
     }
 
@@ -173,5 +202,83 @@ export function startLocationWarmup(): LocationWarmupHandle {
       cancelled = true;
       clearTimer();
     },
+  };
+}
+
+/**
+ * On-demand single GPS capture for FR-1 ("一鍵抓取當下GPS" in editor modal).
+ * Unlike startLocationWarmup(), this may request foreground permission if needed,
+ * checks whether device location services are enabled, and returns a structured
+ * CaptureLocationResult with a LocationSnapshot or clear error reason/message.
+ */
+export async function captureCurrentLocationOnce(
+  timeoutMs: number = PRECISE_LOCATION_TIMEOUT_MS
+): Promise<CaptureLocationResult> {
+  let perm = await getLocationPermissionStatus();
+  if (!perm.granted && perm.canAskAgain) {
+    perm = await requestLocationPermission();
+  }
+
+  if (!perm.granted) {
+    return {
+      ok: false,
+      snapshot: emptySnapshot('denied'),
+      reason: 'permission_denied',
+      message: '未取得定位權限，請至系統設定開啟定位權限。',
+    };
+  }
+
+  const servicesEnabled = await isLocationServicesEnabled();
+  if (!servicesEnabled) {
+    return {
+      ok: false,
+      snapshot: emptySnapshot('unavailable'),
+      reason: 'services_disabled',
+      message: '裝置未開啟 GPS / 定位服務，請開啟後再試。',
+    };
+  }
+
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  const loc = await new Promise<Location.LocationObject | null>((resolve) => {
+    let settled = false;
+
+    timeoutId = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
+    }, timeoutMs);
+
+    Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+    })
+      .then((result) => {
+        if (!settled) {
+          settled = true;
+          if (timeoutId !== null) clearTimeout(timeoutId);
+          resolve(result);
+        }
+      })
+      .catch(() => {
+        if (!settled) {
+          settled = true;
+          if (timeoutId !== null) clearTimeout(timeoutId);
+          resolve(null);
+        }
+      });
+  });
+
+  if (loc) {
+    return {
+      ok: true,
+      snapshot: toSnapshot(loc, 'precise'),
+    };
+  }
+
+  return {
+    ok: false,
+    snapshot: emptySnapshot('unavailable'),
+    reason: 'unavailable',
+    message: '無法取得目前 GPS 位置，請確認訊號後再試。',
   };
 }
