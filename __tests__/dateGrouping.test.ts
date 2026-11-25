@@ -2,6 +2,7 @@
 import { RecordItem } from '../src/types/record';
 import {
   formatDateTimeLabel,
+  formatDayItineraryForClipboard,
   formatSectionDateHeader,
   formatTimeHHMM,
   groupRecordsByDate,
@@ -286,6 +287,34 @@ describe('dateGrouping', () => {
       expect(formatSectionDateHeader(new Date(2026, 10, 20, 8, 0), now, 'en')).toBe('Today');
       expect(formatSectionDateHeader(new Date(2026, 10, 19, 8, 0), now, 'en')).toBe('Yesterday');
       expect(formatSectionDateHeader(new Date(2026, 10, 18, 8, 0), now, 'en')).toBe('2026/11/18 (Wed)');
+    });
+  });
+
+  describe('formatDayItineraryForClipboard', () => {
+    it('formats records in ascending chronological order as "HH:mm content"', () => {
+      const rLate = makeRecord({
+        id: 'late',
+        occurredAt: new Date(2026, 10, 20, 14, 5).getTime(),
+        content: '拜訪客戶',
+      });
+      const rEarly = makeRecord({
+        id: 'early',
+        occurredAt: new Date(2026, 10, 20, 9, 56).getTime(),
+        content: '抵達台北車站',
+      });
+      const rMid = makeRecord({
+        id: 'mid',
+        occurredAt: new Date(2026, 10, 20, 11, 30).getTime(),
+        content: '吃早午餐',
+      });
+
+      expect(formatDayItineraryForClipboard([rLate, rEarly, rMid])).toBe(
+        '09:56 抵達台北車站\n11:30 吃早午餐\n14:05 拜訪客戶'
+      );
+    });
+
+    it('returns empty string for empty list', () => {
+      expect(formatDayItineraryForClipboard([])).toBe('');
     });
   });
 });

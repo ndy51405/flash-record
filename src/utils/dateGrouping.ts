@@ -128,3 +128,14 @@ export function groupRecordsByDate(
 
   return Array.from(sectionMap.values());
 }
+
+/**
+ * Formats a day's records in ascending chronological order as
+ * "HH:mm <content>" lines for clipboard sharing.
+ */
+export function formatDayItineraryForClipboard(records: RecordItem[]): string {
+  return [...records]
+    .sort((a, b) => a.occurredAt - b.occurredAt || a.createdAt - b.createdAt)
+    .map((r) => `${formatTimeHHMM(r.occurredAt)} ${r.content}`)
+    .join('\n');
+}

@@ -1,6 +1,7 @@
 import DateTimePicker, {
   DateTimePickerAndroid,
 } from '@react-native-community/datetimepicker';
+import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -26,7 +27,11 @@ import { ViewModeSwitcher } from '../src/components/ViewModeSwitcher';
 import { useTranslation } from '../src/i18n';
 import { useRecordStore } from '../src/store/useRecordStore';
 import type { RecordItem, RecordSection } from '../src/types/record';
-import { formatTimeHHMM, groupRecordsByDate } from '../src/utils/dateGrouping';
+import {
+  formatDayItineraryForClipboard,
+  formatTimeHHMM,
+  groupRecordsByDate,
+} from '../src/utils/dateGrouping';
 
 const SEARCH_DEBOUNCE_MS = 150;
 const SNACKBAR_DURATION_MS = 3000;
@@ -108,9 +113,16 @@ export default function HomeScreen() {
   const [inputQuery, setInputQuery] = useState(searchQuery);
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [showIosDatePicker, setShowIosDatePicker] = useState(false);
+  const [collapsedDateKeys, setCollapsedDateKeys] = useState<
+    Record<string, boolean>
+  >({});
+  const [copiedSectionKey, setCopiedSectionKey] = useState<string | null>(null);
   const [editorVisible, setEditorVisible] = useState(false);
   const [editingRecord, setEditingRecord] = useState<RecordItem | null>(null);
   const didMountSearchRef = useRef(false);
+  const copySectionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
   // AppState lifecycle listener for warm resume (>30s background -> auto-record)
   useEffect(() => {
@@ -153,9 +165,53 @@ export default function HomeScreen() {
     return records.filter((r) => toLocalDateKey(r.occurredAt) === selectedDateKey);
   }, [records, selectedDateKey]);
 
-  const sections: RecordSection[] = useMemo(
+  const rawSections: RecordSection[] = useMemo(
     () => groupRecordsByDate(filteredRecords, undefined, locale),
     [filteredRecords, locale],
+  );
+
+  const sections: RecordSection[] = useMemo(
+    () =>
+      rawSections.map((section) =>
+        collapsedDateKeys[section.dateKey]
+          ? { ...section, data: [] }
+          : section,
+      ),
+    [rawSections, collapsedDateKeys],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (copySectionTimerRef.current) {
+        clearTimeout(copySectionTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleToggleSectionCollapse = useCallback((dateKey: string) => {
+    setCollapsedDateKeys((prev) => ({
+      ...prev,
+      [dateKey]: !prev[dateKey],
+    }));
+  }, []);
+
+  const handleCopySection = useCallback(
+    async (dateKey: string) => {
+      const target = rawSections.find((s) => s.dateKey === dateKey);
+      if (!target || target.data.length === 0) {
+        return;
+      }
+      const formatted = formatDayItineraryForClipboard(target.data);
+      await Clipboard.setStringAsync(formatted);
+      setCopiedSectionKey(dateKey);
+      if (copySectionTimerRef.current) {
+        clearTimeout(copySectionTimerRef.current);
+      }
+      copySectionTimerRef.current = setTimeout(() => {
+        setCopiedSectionKey(null);
+      }, 1500);
+    },
+    [rawSections],
   );
 
   const handleOpenDatePicker = useCallback(() => {
@@ -387,11 +443,55 @@ export default function HomeScreen() {
         renderItem={({ item }) => (
           <RecordCard record={item} onPress={handleOpenEdit} />
         )}
-        renderSectionHeader={({ section }) => (
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionHeaderText}>{section.title}</Text>
-          </View>
-        )}
+        renderSectionHeader={({ section }) => {
+          const isCollapsed = !!collapsedDateKeys[section.dateKey];
+          const isCopied = copiedSectionKey === section.dateKey;
+          return (
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionHeaderText}>{section.title}</Text>
+              <View style={styles.sectionHeaderActions}>
+                <TouchableOpacity
+                  style={styles.sectionActionChip}
+                  onPress={() => handleToggleSectionCollapse(section.dateKey)}
+                  activeOpacity={0.7}
+                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    isCollapsed
+                      ? t('home.expandSectionA11y')
+                      : t('home.collapseSectionA11y')
+                  }
+                >
+                  <Text style={styles.sectionActionChipText}>
+                    {isCollapsed ? '▸' : '▾'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.sectionActionChip,
+                    isCopied && styles.sectionActionChipCopied,
+                  ]}
+                  onPress={() => {
+                    void handleCopySection(section.dateKey);
+                  }}
+                  activeOpacity={0.7}
+                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('home.copyItineraryA11y')}
+                >
+                  <Text
+                    style={[
+                      styles.sectionActionChipText,
+                      isCopied && styles.sectionActionChipTextCopied,
+                    ]}
+                  >
+                    {isCopied ? t('common.copied') : t('common.copy')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        }}
         ListEmptyComponent={
           !isLoading ? (
             <EmptyState
@@ -663,6 +763,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: '#F9FAFB',
     paddingHorizontal: 16,
     paddingVertical: 7,
@@ -673,6 +776,28 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#6B7280',
+  },
+  sectionHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  sectionActionChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: '#E5E7EB',
+  },
+  sectionActionChipCopied: {
+    backgroundColor: '#DCFCE7',
+  },
+  sectionActionChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  sectionActionChipTextCopied: {
+    color: '#15803D',
   },
   listContent: {
     paddingBottom: 112,
