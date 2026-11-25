@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
@@ -32,6 +32,25 @@ function MicGlyph() {
       <View style={styles.micHead} />
       <View style={styles.micArc} />
       <View style={styles.micStem} />
+    </View>
+  );
+}
+
+function GearGlyph() {
+  return (
+    <View style={styles.gearGlyph}>
+      <View style={styles.gearTooth} />
+      <View
+        style={[styles.gearTooth, { transform: [{ rotate: '45deg' }] }]}
+      />
+      <View
+        style={[styles.gearTooth, { transform: [{ rotate: '90deg' }] }]}
+      />
+      <View
+        style={[styles.gearTooth, { transform: [{ rotate: '135deg' }] }]}
+      />
+      <View style={styles.gearBody} />
+      <View style={styles.gearHole} />
     </View>
   );
 }
@@ -332,6 +351,24 @@ export default function HomeScreen() {
         </TouchableOpacity>
       ) : null}
 
+      {/* Bottom-right Settings button */}
+      {!showListeningOverlay ? (
+        <TouchableOpacity
+          style={[
+            styles.settingsButton,
+            { bottom: Math.max(insets.bottom, 16) + (showSnackbar ? 68 : 14) },
+          ]}
+          onPress={() => {
+            router.push('/settings');
+          }}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel="設定"
+        >
+          <GearGlyph />
+        </TouchableOpacity>
+      ) : null}
+
       {/* Minimal Recording Overlay */}
       <RecordingOverlay
         visible={showListeningOverlay}
@@ -552,6 +589,51 @@ const styles = StyleSheet.create({
   micStem: {
     width: 2,
     height: 4,
+    backgroundColor: '#FFFFFF',
+  },
+  settingsButton: {
+    position: 'absolute',
+    right: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    elevation: 6,
+    zIndex: 15,
+  },
+  gearGlyph: {
+    width: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gearTooth: {
+    position: 'absolute',
+    width: 4,
+    height: 20,
+    borderRadius: 1.5,
+    backgroundColor: '#374151',
+  },
+  gearBody: {
+    position: 'absolute',
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#374151',
+  },
+  gearHole: {
+    position: 'absolute',
+    width: 6,
+    height: 6,
+    borderRadius: 3,
     backgroundColor: '#FFFFFF',
   },
 });

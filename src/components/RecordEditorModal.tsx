@@ -18,10 +18,18 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { FavoriteLocation } from '../db/favoriteLocationRepository';
 import { captureCurrentLocationOnce } from '../services/locationService';
+import { useFavoriteLocationStore } from '../store/useFavoriteLocationStore';
 import type { LocationStatus, RecordItem } from '../types/record';
 import { formatTimeHHMM } from '../utils/dateGrouping';
+import {
+  formatGpsCoordinates,
+  parseGpsCoordinateInput,
+} from '../utils/gpsCoordinates';
 import { MapPickerModal } from './MapPickerModal';
+
+const MAX_CONTENT_LENGTH = 100;
 
 export interface RecordEditorSavePayload {
   id?: string;
@@ -58,6 +66,10 @@ export function RecordEditorModal({
   onDelete,
 }: RecordEditorModalProps) {
   const insets = useSafeAreaInsets();
+  const favorites = useFavoriteLocationStore((s) => s.favorites);
+  const favoritesLoaded = useFavoriteLocationStore((s) => s.isLoaded);
+  const loadFavorites = useFavoriteLocationStore((s) => s.loadFavorites);
+
   const [content, setContent] = useState('');
   const [occurredAt, setOccurredAt] = useState<Date>(() => new Date());
   const [hasTimeChanged, setHasTimeChanged] = useState(false);
@@ -72,6 +84,9 @@ export function RecordEditorModal({
   const [draftLocationStatus, setDraftLocationStatus] =
     useState<LocationStatus>('unavailable');
   const [hasLocationChanged, setHasLocationChanged] = useState(false);
+  const [gpsInputText, setGpsInputText] = useState('');
+  const [isManualGpsTextDirty, setIsManualGpsTextDirty] = useState(false);
+  const [gpsInputError, setGpsInputError] = useState<string | null>(null);
   const [isFetchingGps, setIsFetchingGps] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [gpsErrorReason, setGpsErrorReason] = useState<
@@ -82,6 +97,9 @@ export function RecordEditorModal({
 
   useEffect(() => {
     if (visible) {
+      if (!favoritesLoaded) {
+        void loadFavorites();
+      }
       if (record) {
         setContent(record.content);
         setOccurredAt(new Date(record.occurredAt));
@@ -90,6 +108,11 @@ export function RecordEditorModal({
         setDraftAccuracy(record.accuracy);
         setDraftLocationCapturedAt(record.locationCapturedAt);
         setDraftLocationStatus(record.locationStatus);
+        setGpsInputText(
+          record.latitude !== null && record.longitude !== null
+            ? formatGpsCoordinates(record.latitude, record.longitude)
+            : '',
+        );
       } else {
         setContent('');
         setOccurredAt(new Date());
@@ -98,9 +121,12 @@ export function RecordEditorModal({
         setDraftAccuracy(null);
         setDraftLocationCapturedAt(null);
         setDraftLocationStatus('unavailable');
+        setGpsInputText('');
       }
       setHasTimeChanged(false);
       setHasLocationChanged(false);
+      setIsManualGpsTextDirty(false);
+      setGpsInputError(null);
       setIsSaving(false);
       setCopiedCoords(false);
       setIsFetchingGps(false);
@@ -108,7 +134,7 @@ export function RecordEditorModal({
       setGpsErrorReason(null);
       setMapPickerVisible(false);
     }
-  }, [visible, record]);
+  }, [visible, record, favoritesLoaded, loadFavorites]);
 
   useEffect(() => {
     return () => {
@@ -152,9 +178,56 @@ export function RecordEditorModal({
 
   const handleSave = async () => {
     const trimmed = content.trim();
-    if (!trimmed || isSaving) {
+    if (!trimmed || trimmed.length > MAX_CONTENT_LENGTH || isSaving) {
       return;
     }
+
+    let resolvedLocationPatch:
+      | {
+          latitude: number | null;
+          longitude: number | null;
+          accuracy: number | null;
+          locationCapturedAt: number | null;
+          locationStatus: LocationStatus;
+        }
+      | undefined;
+
+    if (isManualGpsTextDirty) {
+      const trimmedGps = gpsInputText.trim();
+      if (trimmedGps.length > 0) {
+        const parsed = parseGpsCoordinateInput(trimmedGps);
+        if (!parsed.valid) {
+          setGpsInputError(parsed.error);
+          return;
+        }
+        setGpsInputError(null);
+        resolvedLocationPatch = {
+          latitude: parsed.latitude,
+          longitude: parsed.longitude,
+          accuracy: null,
+          locationCapturedAt: Date.now(),
+          locationStatus: 'manual',
+        };
+      } else {
+        setGpsInputError(null);
+        resolvedLocationPatch = {
+          latitude: null,
+          longitude: null,
+          accuracy: null,
+          locationCapturedAt: null,
+          locationStatus: 'unavailable',
+        };
+      }
+    } else if (hasLocationChanged) {
+      resolvedLocationPatch = {
+        latitude: draftLatitude,
+        longitude: draftLongitude,
+        accuracy: draftAccuracy,
+        locationCapturedAt: draftLocationCapturedAt,
+        locationStatus: draftLocationStatus,
+      };
+    }
+
     setIsSaving(true);
     try {
       await onSave({
@@ -164,15 +237,7 @@ export function RecordEditorModal({
         isTimeSpecified: record
           ? record.isTimeSpecified || hasTimeChanged
           : hasTimeChanged,
-        ...(hasLocationChanged
-          ? {
-              latitude: draftLatitude,
-              longitude: draftLongitude,
-              accuracy: draftAccuracy,
-              locationCapturedAt: draftLocationCapturedAt,
-              locationStatus: draftLocationStatus,
-            }
-          : {}),
+        ...(resolvedLocationPatch ?? {}),
       });
       onClose();
     } finally {
@@ -234,6 +299,14 @@ export function RecordEditorModal({
           result.snapshot.locationCapturedAt ?? Date.now(),
         );
         setDraftLocationStatus(result.snapshot.locationStatus);
+        setGpsInputText(
+          formatGpsCoordinates(
+            result.snapshot.latitude,
+            result.snapshot.longitude,
+          ),
+        );
+        setIsManualGpsTextDirty(false);
+        setGpsInputError(null);
         setHasLocationChanged(true);
       } else {
         setGpsError(result.message ?? '無法取得目前 GPS 座標');
@@ -253,13 +326,60 @@ export function RecordEditorModal({
     setDraftAccuracy(null);
     setDraftLocationCapturedAt(Date.now());
     setDraftLocationStatus('manual');
+    setGpsInputText(formatGpsCoordinates(lat, lng));
+    setIsManualGpsTextDirty(false);
+    setGpsInputError(null);
     setHasLocationChanged(true);
     setGpsError(null);
     setGpsErrorReason(null);
     setMapPickerVisible(false);
   };
 
-  const canSave = content.trim().length > 0 && !isSaving;
+  const handleSelectFavorite = (fav: FavoriteLocation) => {
+    setDraftLatitude(fav.latitude);
+    setDraftLongitude(fav.longitude);
+    setDraftAccuracy(null);
+    setDraftLocationCapturedAt(Date.now());
+    setDraftLocationStatus('manual');
+    setGpsInputText(formatGpsCoordinates(fav.latitude, fav.longitude));
+    setIsManualGpsTextDirty(false);
+    setGpsInputError(null);
+    setHasLocationChanged(true);
+    setGpsError(null);
+    setGpsErrorReason(null);
+  };
+
+  const handleManualGpsChange = (text: string) => {
+    setGpsInputText(text);
+    setIsManualGpsTextDirty(true);
+    setHasLocationChanged(true);
+    if (gpsInputError) {
+      setGpsInputError(null);
+    }
+    const trimmed = text.trim();
+    if (!trimmed) {
+      setDraftLatitude(null);
+      setDraftLongitude(null);
+      setDraftAccuracy(null);
+      setDraftLocationCapturedAt(null);
+      setDraftLocationStatus('unavailable');
+    } else {
+      const parsed = parseGpsCoordinateInput(trimmed);
+      if (parsed.valid) {
+        setDraftLatitude(parsed.latitude);
+        setDraftLongitude(parsed.longitude);
+        setDraftAccuracy(null);
+        setDraftLocationCapturedAt(Date.now());
+        setDraftLocationStatus('manual');
+      }
+    }
+  };
+
+  const trimmedContentLength = content.trim().length;
+  const canSave =
+    trimmedContentLength > 0 &&
+    trimmedContentLength <= MAX_CONTENT_LENGTH &&
+    !isSaving;
   const hasCoords = draftLatitude !== null && draftLongitude !== null;
   const showPermissionSettings =
     !hasCoords &&
@@ -321,16 +441,28 @@ export function RecordEditorModal({
             showsVerticalScrollIndicator={false}
             bounces={false}
           >
-            <TextInput
-            style={styles.textInput}
-            value={content}
-            onChangeText={setContent}
-            placeholder="輸入行程內容..."
-            placeholderTextColor="#9CA3AF"
-            multiline
-            autoFocus={!record}
-            textAlignVertical="top"
-          />
+            <View style={styles.contentInputWrapper}>
+              <TextInput
+                style={styles.textInput}
+                value={content}
+                onChangeText={setContent}
+                placeholder="輸入行程內容..."
+                placeholderTextColor="#9CA3AF"
+                multiline
+                maxLength={MAX_CONTENT_LENGTH}
+                autoFocus={!record}
+                textAlignVertical="top"
+              />
+              <Text
+                style={[
+                  styles.charCounter,
+                  content.length >= MAX_CONTENT_LENGTH &&
+                    styles.charCounterLimit,
+                ]}
+              >
+                {content.length}/{MAX_CONTENT_LENGTH}
+              </Text>
+            </View>
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>事件時間</Text>
@@ -464,6 +596,51 @@ export function RecordEditorModal({
               </TouchableOpacity>
             </View>
 
+            {favorites.length > 0 ? (
+              <View style={styles.favoritesSection}>
+                <Text style={styles.favoritesLabel}>常用位置</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.favoritesList}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  {favorites.map((fav) => (
+                    <TouchableOpacity
+                      key={fav.id}
+                      style={styles.favoriteChip}
+                      onPress={() => handleSelectFavorite(fav)}
+                      activeOpacity={0.75}
+                      accessibilityRole="button"
+                      accessibilityLabel={`套用常用位置 ${fav.name}`}
+                    >
+                      <Text style={styles.favoriteChipText} numberOfLines={1}>
+                        {fav.name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
+
+            <View style={styles.manualGpsGroup}>
+              <TextInput
+                style={[
+                  styles.manualGpsInput,
+                  gpsInputError ? styles.manualGpsInputError : null,
+                ]}
+                value={gpsInputText}
+                onChangeText={handleManualGpsChange}
+                placeholder="手動輸入或貼上座標（例如 25.033000, 121.565400）"
+                placeholderTextColor="#9CA3AF"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              {gpsInputError ? (
+                <Text style={styles.gpsErrorText}>{gpsInputError}</Text>
+              ) : null}
+            </View>
+
             {gpsError ? (
               <Text style={styles.gpsErrorText}>{gpsError}</Text>
             ) : null}
@@ -536,6 +713,9 @@ const styles = StyleSheet.create({
   headerSaveDisabled: {
     color: '#9CA3AF',
   },
+  contentInputWrapper: {
+    gap: 4,
+  },
   textInput: {
     minHeight: 96,
     maxHeight: 180,
@@ -548,6 +728,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 22,
     color: '#111827',
+  },
+  charCounter: {
+    alignSelf: 'flex-end',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+    color: '#6B7280',
+  },
+  charCounterLimit: {
+    color: '#DC2626',
+    fontWeight: '600',
   },
   row: {
     flexDirection: 'row',
@@ -620,6 +810,50 @@ const styles = StyleSheet.create({
   gpsErrorText: {
     fontSize: 12,
     color: '#DC2626',
+  },
+  favoritesSection: {
+    gap: 6,
+  },
+  favoritesLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  favoritesList: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  favoriteChip: {
+    maxWidth: 140,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  favoriteChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  manualGpsGroup: {
+    gap: 4,
+  },
+  manualGpsInput: {
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    paddingHorizontal: 12,
+    fontSize: 14,
+    fontVariant: ['tabular-nums'],
+    color: '#111827',
+  },
+  manualGpsInputError: {
+    borderColor: '#DC2626',
+    backgroundColor: '#FEF2F2',
   },
   deleteButton: {
     marginTop: 4,

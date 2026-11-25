@@ -26,6 +26,21 @@ CREATE INDEX IF NOT EXISTS idx_records_occurred_at
 CREATE INDEX IF NOT EXISTS idx_records_geo
   ON records (latitude, longitude)
   WHERE latitude IS NOT NULL AND longitude IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS favorite_locations (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  latitude REAL NOT NULL,
+  longitude REAL NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
 `;
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
