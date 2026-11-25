@@ -80,6 +80,20 @@ function buildMapHtml(): string {
       max-width: 200px;
       word-break: break-word;
     }
+    .day-marker-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background-color: #991b1b;
+      border: 2px solid #991b1b;
+      color: #faf7f0;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 20px;
+      text-align: center;
+      box-sizing: border-box;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
   </style>
 </head>
 <body>
@@ -110,46 +124,47 @@ function buildMapHtml(): string {
       }
 
       var isDay = payload.mode === 'day';
+      var dayColor = '#991b1b';
       var latlngs = [];
 
-      for (var i = 0; i < payload.points.length; i++) {
-        var pt = payload.points[i];
-        var ll = [pt.lat, pt.lng];
-        latlngs.push(ll);
-
-        var markerOptions = isDay
-          ? {
-              radius: 7,
-              color: '#7f1d1d',
-              weight: 2,
-              opacity: 1,
-              fillColor: '#991b1b',
-              fillOpacity: 1
-            }
-          : {
-              radius: 8,
-              color: '#dc2626',
-              weight: 1,
-              opacity: 0.25,
-              fillColor: '#dc2626',
-              fillOpacity: 0.35
-            };
-
-        var circle = L.circleMarker(ll, markerOptions);
-        var orderPrefix = isDay ? '#' + (i + 1) + ' · ' : '';
-        var popupHtml =
-          '<div class="popup-time">' + escapeHtml(orderPrefix + pt.timeLabel) + '</div>' +
-          '<div class="popup-content">' + escapeHtml(pt.content) + '</div>';
-        circle.bindPopup(popupHtml);
-        circle.addTo(layerGroup);
+      for (var j = 0; j < payload.points.length; j++) {
+        latlngs.push([payload.points[j].lat, payload.points[j].lng]);
       }
 
       if (isDay && latlngs.length >= 2) {
         L.polyline(latlngs, {
-          color: '#b91c1c',
+          color: dayColor,
           weight: 3,
-          opacity: 0.85
+          opacity: 0.9
         }).addTo(layerGroup);
+      }
+
+      for (var i = 0; i < payload.points.length; i++) {
+        var pt = payload.points[i];
+        var ll = [pt.lat, pt.lng];
+        var orderPrefix = isDay ? '#' + (i + 1) + ' · ' : '';
+        var popupHtml =
+          '<div class="popup-time">' + escapeHtml(orderPrefix + pt.timeLabel) + '</div>' +
+          '<div class="popup-content">' + escapeHtml(pt.content) + '</div>';
+
+        if (isDay) {
+          var icon = L.divIcon({
+            className: '',
+            html: '<div class="day-marker-icon">' + (i + 1) + '</div>',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          });
+          L.marker(ll, { icon: icon }).bindPopup(popupHtml).addTo(layerGroup);
+        } else {
+          L.circleMarker(ll, {
+            radius: 8,
+            color: '#dc2626',
+            weight: 1,
+            opacity: 0.25,
+            fillColor: '#dc2626',
+            fillOpacity: 0.35
+          }).bindPopup(popupHtml).addTo(layerGroup);
+        }
       }
 
       if (latlngs.length === 1) {
