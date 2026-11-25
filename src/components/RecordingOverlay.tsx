@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from '../i18n';
 
 export interface RecordingOverlayProps {
   visible: boolean;
@@ -28,6 +29,7 @@ export function RecordingOverlay({
   onCancel,
   onFinish,
 }: RecordingOverlayProps) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const pulseAnim = useRef(new Animated.Value(0.4)).current;
   const barAnims = useRef(
@@ -112,7 +114,7 @@ export function RecordingOverlay({
             ]}
             numberOfLines={4}
           >
-            {trimmed || '聆聽中...'}
+            {trimmed || t('recording.listening')}
           </Text>
         </View>
 
@@ -122,9 +124,9 @@ export function RecordingOverlay({
             onPress={onCancel}
             activeOpacity={0.75}
             accessibilityRole="button"
-            accessibilityLabel="取消錄音"
+            accessibilityLabel={t('recording.cancelA11y')}
           >
-            <Text style={styles.cancelButtonText}>取消</Text>
+            <Text style={styles.cancelButtonText}>{t('common.cancel')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -132,9 +134,9 @@ export function RecordingOverlay({
             onPress={onFinish}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="立即完成"
+            accessibilityLabel={t('recording.finishA11y')}
           >
-            <Text style={styles.finishButtonText}>立即完成</Text>
+            <Text style={styles.finishButtonText}>{t('recording.finish')}</Text>
           </TouchableOpacity>
         </View>
       </View>

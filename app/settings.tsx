@@ -7,13 +7,20 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SUPPORTED_LOCALES, useTranslation, type AppLocale } from '../src/i18n';
 import { useFavoriteLocationStore } from '../src/store/useFavoriteLocationStore';
 import {
   RECORDING_WAIT_OPTIONS,
   useSettingsStore,
 } from '../src/store/useSettingsStore';
 
+const LOCALE_LABEL_KEYS: Record<AppLocale, 'settings.localeZhTW' | 'settings.localeEn'> = {
+  'zh-TW': 'settings.localeZhTW',
+  en: 'settings.localeEn',
+};
+
 export default function SettingsScreen() {
+  const { t, locale, setLocale } = useTranslation();
   const favorites = useFavoriteLocationStore((s) => s.favorites);
   const isLoaded = useFavoriteLocationStore((s) => s.isLoaded);
   const loadFavorites = useFavoriteLocationStore((s) => s.loadFavorites);
@@ -43,15 +50,17 @@ export default function SettingsScreen() {
       contentContainerStyle={styles.content}
     >
       <View style={styles.section}>
-        <Text style={styles.heading}>錄音設定</Text>
+        <Text style={styles.heading}>{t('settings.recordingSection')}</Text>
         <View style={styles.card}>
           <View style={styles.optionBlock}>
             <View style={styles.optionHeader}>
-              <Text style={styles.rowTitle}>錄音等待時間</Text>
-              <Text style={styles.currentValue}>{recordingWaitSeconds} 秒</Text>
+              <Text style={styles.rowTitle}>{t('settings.recordingWaitTime')}</Text>
+              <Text style={styles.currentValue}>
+                {t('settings.secondsUnit', { seconds: recordingWaitSeconds })}
+              </Text>
             </View>
             <Text style={styles.rowSubtitle}>
-              說完話後靜音超過設定時間，將自動結束並儲存紀錄，無須點擊「立即完成」。
+              {t('settings.recordingWaitTimeDesc')}
             </Text>
             <View style={styles.chipRow}>
               {RECORDING_WAIT_OPTIONS.map((seconds) => {
@@ -67,7 +76,7 @@ export default function SettingsScreen() {
                     activeOpacity={0.75}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: isSelected }}
-                    accessibilityLabel={`錄音等待時間 ${seconds} 秒`}
+                    accessibilityLabel={t('settings.recordingWaitA11y', { seconds })}
                   >
                     <Text
                       style={[
@@ -75,7 +84,7 @@ export default function SettingsScreen() {
                         isSelected && styles.chipTextSelected,
                       ]}
                     >
-                      {seconds} 秒
+                      {t('settings.secondsUnit', { seconds })}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -86,28 +95,76 @@ export default function SettingsScreen() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.heading}>地點與座標</Text>
+        <Text style={styles.heading}>{t('settings.locationSection')}</Text>
         <View style={styles.card}>
           <TouchableOpacity
             style={styles.row}
             onPress={() => router.push('/favorite-locations')}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel="常用 GPS 座標"
+            accessibilityLabel={t('settings.favoriteLocations')}
           >
             <View style={styles.rowTextGroup}>
-              <Text style={styles.rowTitle}>常用 GPS 座標</Text>
+              <Text style={styles.rowTitle}>{t('settings.favoriteLocations')}</Text>
               <Text style={styles.rowSubtitle}>
-                管理常用地點，編輯紀錄時可快速帶入座標
+                {t('settings.favoriteLocationsDesc')}
               </Text>
             </View>
             <View style={styles.rowTrailing}>
               <Text style={styles.rowCount}>
-                {favorites.length > 0 ? `${favorites.length} 筆` : '尚未設定'}
+                {favorites.length > 0
+                  ? t('settings.favoriteCount', { count: favorites.length })
+                  : t('settings.notConfigured')}
               </Text>
               <Text style={styles.chevron}>›</Text>
             </View>
           </TouchableOpacity>
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.heading}>{t('settings.languageSection')}</Text>
+        <View style={styles.card}>
+          <View style={styles.optionBlock}>
+            <View style={styles.optionHeader}>
+              <Text style={styles.rowTitle}>{t('settings.language')}</Text>
+              <Text style={styles.currentValue}>
+                {t(LOCALE_LABEL_KEYS[locale])}
+              </Text>
+            </View>
+            <Text style={styles.rowSubtitle}>
+              {t('settings.languageDesc')}
+            </Text>
+            <View style={styles.chipRow}>
+              {SUPPORTED_LOCALES.map((optionLocale) => {
+                const isSelected = locale === optionLocale;
+                const label = t(LOCALE_LABEL_KEYS[optionLocale]);
+                return (
+                  <TouchableOpacity
+                    key={optionLocale}
+                    style={[
+                      styles.chip,
+                      isSelected && styles.chipSelected,
+                    ]}
+                    onPress={() => void setLocale(optionLocale)}
+                    activeOpacity={0.75}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={label}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        isSelected && styles.chipTextSelected,
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
         </View>
       </View>
     </ScrollView>

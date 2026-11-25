@@ -4,6 +4,7 @@ import {
   type ExpoSpeechRecognitionErrorEvent,
   type ExpoSpeechRecognitionResultEvent,
 } from 'expo-speech-recognition';
+import { tStatic } from '../i18n/useTranslation';
 
 export const DEFAULT_SPEECH_LANG = 'zh-TW';
 export const SILENCE_AUTO_STOP_MS = 1800;
@@ -83,24 +84,24 @@ function mapSpeechErrorMessage(
 ): string {
   switch (code) {
     case 'not-allowed':
-      return '未取得麥克風或語音辨識權限，請至系統設定開啟。';
+      return tStatic('speechError.notAllowed');
     case 'network':
       return isOfflineFallback
-        ? '離線語音辨識失敗，請確認已下載中文離線語音包或改用手動輸入。'
-        : '無法連線語音辨識服務，且裝置未安裝離線中文語音包，請改用手動輸入。';
+        ? tStatic('speechError.networkOfflineFailed')
+        : tStatic('speechError.networkUnavailable');
     case 'language-not-supported':
-      return '裝置不支援繁體中文語音辨識或尚未下載離線語音包，請改用手動輸入。';
+      return tStatic('speechError.languageNotSupported');
     case 'service-not-allowed':
-      return '系統語音辨識服務目前無法使用，請改用手動輸入。';
+      return tStatic('speechError.serviceNotAllowed');
     case 'audio-capture':
-      return '無法存取麥克風，請確認沒有其他應用程式正在錄音。';
+      return tStatic('speechError.audioCapture');
     case 'busy':
     case 'too-many-requests':
-      return '語音辨識服務忙碌中，請稍後再試。';
+      return tStatic('speechError.busy');
     case 'interrupted':
-      return '錄音已被系統中斷。';
+      return tStatic('speechError.interrupted');
     default:
-      return '語音辨識發生錯誤，請重試或改用手動輸入。';
+      return tStatic('speechError.default');
   }
 }
 
@@ -258,7 +259,7 @@ export function startSpeechSession(
   try {
     if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
       settleError(
-        '此裝置目前無法使用語音辨識功能，請改用手動輸入。',
+        tStatic('speechError.unavailable'),
         'unavailable'
       );
       return {
@@ -406,7 +407,7 @@ export function startSpeechSession(
   try {
     startNativeRecognition(false);
   } catch {
-    settleError('無法啟動語音辨識，請重試或改用手動輸入。', 'unknown');
+    settleError(tStatic('speechError.startFailed'), 'unknown');
   }
 
   return {

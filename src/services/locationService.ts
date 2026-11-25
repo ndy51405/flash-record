@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import { tStatic } from '../i18n/useTranslation';
 import type { UpdateLocationInput } from '../types/record';
 
 export const LAST_KNOWN_MAX_AGE_MS = 180_000; // 3 minutes
@@ -224,7 +225,7 @@ export async function captureCurrentLocationOnce(
       ok: false,
       snapshot: emptySnapshot('denied'),
       reason: 'permission_denied',
-      message: '未取得定位權限，請至系統設定開啟定位權限。',
+      message: tStatic('locationError.permissionDenied'),
     };
   }
 
@@ -234,7 +235,7 @@ export async function captureCurrentLocationOnce(
       ok: false,
       snapshot: emptySnapshot('unavailable'),
       reason: 'services_disabled',
-      message: '裝置未開啟 GPS / 定位服務，請開啟後再試。',
+      message: tStatic('locationError.servicesDisabled'),
     };
   }
 
@@ -279,6 +280,6 @@ export async function captureCurrentLocationOnce(
     ok: false,
     snapshot: emptySnapshot('unavailable'),
     reason: 'unavailable',
-    message: '無法取得目前 GPS 位置，請確認訊號後再試。',
+    message: tStatic('locationError.unavailable'),
   };
 }

@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { FavoriteLocation } from '../db/favoriteLocationRepository';
+import { useTranslation } from '../i18n';
 import { captureCurrentLocationOnce } from '../services/locationService';
 import { useFavoriteLocationStore } from '../store/useFavoriteLocationStore';
 import type { LocationStatus, RecordItem } from '../types/record';
@@ -65,6 +66,7 @@ export function RecordEditorModal({
   onSave,
   onDelete,
 }: RecordEditorModalProps) {
+  const { t, locale } = useTranslation();
   const insets = useSafeAreaInsets();
   const favorites = useFavoriteLocationStore((s) => s.favorites);
   const favoritesLoaded = useFavoriteLocationStore((s) => s.isLoaded);
@@ -249,18 +251,22 @@ export function RecordEditorModal({
     if (!record || !onDelete) {
       return;
     }
-    Alert.alert('刪除紀錄', '確定要刪除這筆紀錄嗎？', [
-      { text: '取消', style: 'cancel' },
-      {
-        text: '刪除',
-        style: 'destructive',
-        onPress: () => {
-          void Promise.resolve(onDelete(record.id)).then(() => {
-            onClose();
-          });
+    Alert.alert(
+      t('editor.deleteConfirmTitle'),
+      t('editor.deleteConfirmMessage'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => {
+            void Promise.resolve(onDelete(record.id)).then(() => {
+              onClose();
+            });
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   const handleCopyCoords = async () => {
@@ -309,11 +315,11 @@ export function RecordEditorModal({
         setGpsInputError(null);
         setHasLocationChanged(true);
       } else {
-        setGpsError(result.message ?? '無法取得目前 GPS 座標');
+        setGpsError(result.message ?? t('editor.fetchGpsFailed'));
         setGpsErrorReason(result.reason ?? 'unavailable');
       }
     } catch {
-      setGpsError('無法取得目前 GPS 座標');
+      setGpsError(t('editor.fetchGpsFailed'));
       setGpsErrorReason('unavailable');
     } finally {
       setIsFetchingGps(false);
@@ -412,10 +418,10 @@ export function RecordEditorModal({
               onPress={onClose}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Text style={styles.headerCancel}>取消</Text>
+              <Text style={styles.headerCancel}>{t('common.cancel')}</Text>
             </TouchableOpacity>
             <Text style={styles.headerTitle}>
-              {record ? '編輯紀錄' : '手動新增'}
+              {record ? t('editor.editTitle') : t('editor.addTitle')}
             </Text>
             <TouchableOpacity
               onPress={() => {
@@ -430,7 +436,7 @@ export function RecordEditorModal({
                   !canSave && styles.headerSaveDisabled,
                 ]}
               >
-                儲存
+                {t('common.save')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -446,7 +452,7 @@ export function RecordEditorModal({
                 style={styles.textInput}
                 value={content}
                 onChangeText={setContent}
-                placeholder="輸入行程內容..."
+                placeholder={t('editor.contentPlaceholder')}
                 placeholderTextColor="#9CA3AF"
                 multiline
                 maxLength={MAX_CONTENT_LENGTH}
@@ -465,7 +471,7 @@ export function RecordEditorModal({
             </View>
 
           <View style={styles.row}>
-            <Text style={styles.rowLabel}>事件時間</Text>
+            <Text style={styles.rowLabel}>{t('editor.eventTime')}</Text>
             {Platform.OS === 'android' ? (
               <View style={styles.pickerChips}>
                 <TouchableOpacity
@@ -493,7 +499,7 @@ export function RecordEditorModal({
                   value={occurredAt}
                   mode="date"
                   display="compact"
-                  locale="zh-TW"
+                  locale={locale}
                   onValueChange={(_event, date) => {
                     setOccurredAt((prev) => {
                       const next = new Date(prev);
@@ -511,7 +517,7 @@ export function RecordEditorModal({
                   value={occurredAt}
                   mode="time"
                   display="compact"
-                  locale="zh-TW"
+                  locale={locale}
                   onValueChange={(_event, date) => {
                     setOccurredAt((prev) => {
                       const next = new Date(prev);
@@ -528,18 +534,20 @@ export function RecordEditorModal({
           <View style={styles.gpsSection}>
             <View style={styles.row}>
               <View style={styles.coordInfo}>
-                <Text style={styles.rowLabel}>GPS 座標</Text>
+                <Text style={styles.rowLabel}>{t('editor.gpsCoordinates')}</Text>
                 {hasCoords ? (
                   <Text style={styles.coordText}>
                     {draftLatitude!.toFixed(6)}, {draftLongitude!.toFixed(6)}
                     {draftAccuracy !== null
                       ? ` (±${Math.round(draftAccuracy)}m)`
                       : draftLocationStatus === 'manual'
-                        ? ' (手動選取)'
+                        ? t('editor.gpsManualSuffix')
                         : ''}
                   </Text>
                 ) : (
-                  <Text style={styles.mutedLabel}>尚未紀錄 GPS</Text>
+                  <Text style={styles.mutedLabel}>
+                    {t('editor.gpsNotRecorded')}
+                  </Text>
                 )}
               </View>
               {hasCoords ? (
@@ -551,7 +559,7 @@ export function RecordEditorModal({
                   activeOpacity={0.7}
                 >
                   <Text style={styles.chipText}>
-                    {copiedCoords ? '已複製' : '複製'}
+                    {copiedCoords ? t('common.copied') : t('common.copy')}
                   </Text>
                 </TouchableOpacity>
               ) : showPermissionSettings ? (
@@ -562,7 +570,7 @@ export function RecordEditorModal({
                   }}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.chipText}>開啟設定</Text>
+                  <Text style={styles.chipText}>{t('common.openSettings')}</Text>
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -583,7 +591,9 @@ export function RecordEditorModal({
                   <ActivityIndicator size="small" color="#2563EB" />
                 ) : null}
                 <Text style={styles.gpsActionButtonText}>
-                  {isFetchingGps ? '定位中...' : '抓取目前 GPS'}
+                  {isFetchingGps
+                    ? t('editor.locating')
+                    : t('editor.fetchCurrentGps')}
                 </Text>
               </TouchableOpacity>
 
@@ -592,13 +602,17 @@ export function RecordEditorModal({
                 onPress={() => setMapPickerVisible(true)}
                 activeOpacity={0.75}
               >
-                <Text style={styles.gpsActionButtonText}>從地圖選擇</Text>
+                <Text style={styles.gpsActionButtonText}>
+                  {t('editor.pickOnMap')}
+                </Text>
               </TouchableOpacity>
             </View>
 
             {favorites.length > 0 ? (
               <View style={styles.favoritesSection}>
-                <Text style={styles.favoritesLabel}>常用位置</Text>
+                <Text style={styles.favoritesLabel}>
+                  {t('editor.favoriteLocationsLabel')}
+                </Text>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -612,7 +626,9 @@ export function RecordEditorModal({
                       onPress={() => handleSelectFavorite(fav)}
                       activeOpacity={0.75}
                       accessibilityRole="button"
-                      accessibilityLabel={`套用常用位置 ${fav.name}`}
+                      accessibilityLabel={t('editor.applyFavoriteA11y', {
+                        name: fav.name,
+                      })}
                     >
                       <Text style={styles.favoriteChipText} numberOfLines={1}>
                         {fav.name}
@@ -631,7 +647,7 @@ export function RecordEditorModal({
                 ]}
                 value={gpsInputText}
                 onChangeText={handleManualGpsChange}
-                placeholder="手動輸入或貼上座標（例如 25.033000, 121.565400）"
+                placeholder={t('editor.gpsInputPlaceholder')}
                 placeholderTextColor="#9CA3AF"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -652,7 +668,9 @@ export function RecordEditorModal({
               onPress={handleDeletePress}
               activeOpacity={0.75}
             >
-              <Text style={styles.deleteButtonText}>刪除紀錄</Text>
+              <Text style={styles.deleteButtonText}>
+                {t('editor.deleteRecord')}
+              </Text>
             </TouchableOpacity>
           ) : null}
           </ScrollView>

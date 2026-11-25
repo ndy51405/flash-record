@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MapPickerModal } from '../src/components/MapPickerModal';
 import type { FavoriteLocation } from '../src/db/favoriteLocationRepository';
+import { useTranslation } from '../src/i18n';
 import { captureCurrentLocationOnce } from '../src/services/locationService';
 import { useFavoriteLocationStore } from '../src/store/useFavoriteLocationStore';
 import {
@@ -23,6 +24,7 @@ import {
 } from '../src/utils/gpsCoordinates';
 
 export default function FavoriteLocationsScreen() {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const favorites = useFavoriteLocationStore((s) => s.favorites);
   const isLoading = useFavoriteLocationStore((s) => s.isLoading);
@@ -84,10 +86,10 @@ export default function FavoriteLocationsScreen() {
           ),
         );
       } else {
-        setFormError(result.message ?? '無法取得目前 GPS 座標');
+        setFormError(result.message ?? t('editor.fetchGpsFailed'));
       }
     } catch {
-      setFormError('無法取得目前 GPS 座標');
+      setFormError(t('editor.fetchGpsFailed'));
     } finally {
       setIsFetchingGps(false);
     }
@@ -105,7 +107,7 @@ export default function FavoriteLocationsScreen() {
     }
     const trimmedName = nameInput.trim();
     if (!trimmedName) {
-      setFormError('請輸入常用位置名稱');
+      setFormError(t('favorites.nameRequired'));
       return;
     }
 
@@ -133,23 +135,27 @@ export default function FavoriteLocationsScreen() {
       }
       setModalVisible(false);
     } catch {
-      setFormError('儲存常用位置失敗，請重試');
+      setFormError(t('favorites.saveFailed'));
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleDelete = (item: FavoriteLocation) => {
-    Alert.alert('刪除常用位置', `確定要刪除「${item.name}」嗎？`, [
-      { text: '取消', style: 'cancel' },
-      {
-        text: '刪除',
-        style: 'destructive',
-        onPress: () => {
-          void removeFavorite(item.id);
+    Alert.alert(
+      t('favorites.deleteTitle'),
+      t('favorites.deleteConfirm', { name: item.name }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => {
+            void removeFavorite(item.id);
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   const parsedCurrentCoords = parseGpsCoordinateInput(coordsInput);
@@ -177,7 +183,7 @@ export default function FavoriteLocationsScreen() {
               onPress={() => openEditModal(item)}
               activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityLabel={`編輯 ${item.name}`}
+              accessibilityLabel={t('favorites.editItemA11y', { name: item.name })}
             >
               <Text style={styles.cardName} numberOfLines={1}>
                 {item.name}
@@ -192,14 +198,14 @@ export default function FavoriteLocationsScreen() {
                 onPress={() => openEditModal(item)}
                 activeOpacity={0.7}
               >
-                <Text style={styles.editChipText}>編輯</Text>
+                <Text style={styles.editChipText}>{t('common.edit')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.deleteChip}
                 onPress={() => handleDelete(item)}
                 activeOpacity={0.7}
               >
-                <Text style={styles.deleteChipText}>刪除</Text>
+                <Text style={styles.deleteChipText}>{t('common.delete')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -207,9 +213,9 @@ export default function FavoriteLocationsScreen() {
         ListEmptyComponent={
           !isLoading ? (
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyTitle}>尚未新增常用 GPS 座標</Text>
+              <Text style={styles.emptyTitle}>{t('favorites.empty')}</Text>
               <Text style={styles.emptySubtitle}>
-                新增常用的地點（例如家、公司、常去車站），之後編輯紀錄時即可一鍵套用座標。
+                {t('favorites.emptySubtitle')}
               </Text>
             </View>
           ) : (
@@ -231,9 +237,9 @@ export default function FavoriteLocationsScreen() {
           onPress={openCreateModal}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="新增常用位置"
+          accessibilityLabel={t('favorites.add')}
         >
-          <Text style={styles.addButtonText}>+ 新增常用位置</Text>
+          <Text style={styles.addButtonText}>{t('favorites.addButtonLabel')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -262,10 +268,10 @@ export default function FavoriteLocationsScreen() {
                 onPress={() => setModalVisible(false)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Text style={styles.headerCancel}>取消</Text>
+                <Text style={styles.headerCancel}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <Text style={styles.headerTitle}>
-                {editingItem ? '編輯常用位置' : '新增常用位置'}
+                {editingItem ? t('favorites.edit') : t('favorites.add')}
               </Text>
               <TouchableOpacity
                 onPress={() => {
@@ -280,7 +286,7 @@ export default function FavoriteLocationsScreen() {
                     isSaving && styles.headerSaveDisabled,
                   ]}
                 >
-                  儲存
+                  {t('common.save')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -292,7 +298,7 @@ export default function FavoriteLocationsScreen() {
               bounces={false}
             >
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>名稱</Text>
+                <Text style={styles.fieldLabel}>{t('favorites.nameLabel')}</Text>
                 <TextInput
                   style={styles.input}
                   value={nameInput}
@@ -300,7 +306,7 @@ export default function FavoriteLocationsScreen() {
                     setNameInput(text);
                     if (formError) setFormError(null);
                   }}
-                  placeholder="例如：家、公司、台北車站"
+                  placeholder={t('favorites.namePlaceholder')}
                   placeholderTextColor="#9CA3AF"
                   maxLength={50}
                   autoFocus={!editingItem}
@@ -308,7 +314,7 @@ export default function FavoriteLocationsScreen() {
               </View>
 
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>GPS 座標</Text>
+                <Text style={styles.fieldLabel}>{t('favorites.coordsLabel')}</Text>
                 <TextInput
                   style={[styles.input, styles.coordsInput]}
                   value={coordsInput}
@@ -316,7 +322,7 @@ export default function FavoriteLocationsScreen() {
                     setCoordsInput(text);
                     if (formError) setFormError(null);
                   }}
-                  placeholder="例如：25.033000, 121.565400"
+                  placeholder={t('favorites.coordsPlaceholder')}
                   placeholderTextColor="#9CA3AF"
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -339,7 +345,7 @@ export default function FavoriteLocationsScreen() {
                     <ActivityIndicator size="small" color="#2563EB" />
                   ) : null}
                   <Text style={styles.gpsActionButtonText}>
-                    {isFetchingGps ? '定位中...' : '抓取目前 GPS'}
+                    {isFetchingGps ? t('editor.locating') : t('editor.fetchCurrentGps')}
                   </Text>
                 </TouchableOpacity>
 
@@ -348,7 +354,9 @@ export default function FavoriteLocationsScreen() {
                   onPress={() => setMapPickerVisible(true)}
                   activeOpacity={0.75}
                 >
-                  <Text style={styles.gpsActionButtonText}>從地圖選擇</Text>
+                  <Text style={styles.gpsActionButtonText}>
+                    {t('editor.pickOnMap')}
+                  </Text>
                 </TouchableOpacity>
               </View>
 

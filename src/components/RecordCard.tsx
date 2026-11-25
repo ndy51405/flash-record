@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useTranslation } from '../i18n';
 import type { RecordItem } from '../types/record';
 import { formatTimeHHMM } from '../utils/dateGrouping';
 
@@ -21,6 +22,7 @@ export function RecordCard({
   onPress,
   onPressLocation,
 }: RecordCardProps) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -88,7 +90,7 @@ export function RecordCard({
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="複製 GPS 座標"
+          accessibilityLabel={t('recordCard.copyGpsA11y')}
         >
           <View
             style={[
@@ -104,11 +106,11 @@ export function RecordCard({
               copied && styles.gpsLabelCopied,
             ]}
           >
-            {copied ? '已複製' : 'GPS'}
+            {copied ? t('common.copied') : t('common.gps')}
           </Text>
         </TouchableOpacity>
       ) : record.locationStatus === 'pending' ? (
-        <View style={styles.pendingBadge} accessibilityLabel="定位中">
+        <View style={styles.pendingBadge} accessibilityLabel={t('recordCard.locatingA11y')}>
           <View style={styles.gpsDotPending} />
         </View>
       ) : null}

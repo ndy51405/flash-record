@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useTranslation } from '../i18n';
 
 export interface ViewModeSwitcherProps {
   activeMode: 'list' | 'map';
@@ -11,6 +12,8 @@ export function ViewModeSwitcher({
   activeMode,
   bottomOffset = 16,
 }: ViewModeSwitcherProps) {
+  const { t } = useTranslation();
+
   return (
     <View style={[styles.container, { bottom: bottomOffset }]}>
       <TouchableOpacity
@@ -25,7 +28,7 @@ export function ViewModeSwitcher({
         }}
         activeOpacity={0.8}
         accessibilityRole="button"
-        accessibilityLabel="清單"
+        accessibilityLabel={t('viewMode.list')}
         accessibilityState={{ selected: activeMode === 'list' }}
       >
         <Text
@@ -34,7 +37,7 @@ export function ViewModeSwitcher({
             activeMode === 'list' ? styles.labelActive : styles.labelInactive,
           ]}
         >
-          清單
+          {t('viewMode.list')}
         </Text>
       </TouchableOpacity>
 
@@ -50,7 +53,7 @@ export function ViewModeSwitcher({
         }}
         activeOpacity={0.8}
         accessibilityRole="button"
-        accessibilityLabel="地圖"
+        accessibilityLabel={t('viewMode.map')}
         accessibilityState={{ selected: activeMode === 'map' }}
       >
         <Text
@@ -59,7 +62,7 @@ export function ViewModeSwitcher({
             activeMode === 'map' ? styles.labelActive : styles.labelInactive,
           ]}
         >
-          地圖
+          {t('viewMode.map')}
         </Text>
       </TouchableOpacity>
     </View>

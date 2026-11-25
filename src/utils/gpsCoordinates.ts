@@ -1,3 +1,5 @@
+import { tStatic } from '../i18n/useTranslation';
+
 export type ParseGpsCoordinateResult =
   | { valid: true; latitude: number; longitude: number }
   | { valid: false; error: string };
@@ -18,7 +20,7 @@ export function parseGpsCoordinateInput(
   if (!trimmed) {
     return {
       valid: false,
-      error: '請輸入 GPS 座標（格式：緯度, 經度）',
+      error: tStatic('gpsValidation.empty'),
     };
   }
 
@@ -26,7 +28,7 @@ export function parseGpsCoordinateInput(
   if (!match) {
     return {
       valid: false,
-      error: '座標格式無效，請輸入「緯度, 經度」（例如 25.033000, 121.565400）',
+      error: tStatic('gpsValidation.invalidFormat'),
     };
   }
 
@@ -36,21 +38,21 @@ export function parseGpsCoordinateInput(
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
     return {
       valid: false,
-      error: '座標數值無效，請輸入有效的數字',
+      error: tStatic('gpsValidation.invalidNumber'),
     };
   }
 
   if (latitude < -90 || latitude > 90) {
     return {
       valid: false,
-      error: '緯度必須介於 -90 與 90 之間',
+      error: tStatic('gpsValidation.latOutOfRange'),
     };
   }
 
   if (longitude < -180 || longitude > 180) {
     return {
       valid: false,
-      error: '經度必須介於 -180 與 180 之間',
+      error: tStatic('gpsValidation.lngOutOfRange'),
     };
   }
 

@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { useTranslation } from '../i18n';
 
 export interface MapPickerModalProps {
   visible: boolean;
@@ -94,6 +95,7 @@ export function MapPickerModal({
   onConfirm,
   onCancel,
 }: MapPickerModalProps) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const hasInitial =
     typeof initialLatitude === 'number' &&
@@ -160,11 +162,11 @@ export function MapPickerModal({
             onPress={onCancel}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel="取消選擇位置"
+            accessibilityLabel={t('mapPicker.cancelA11y')}
           >
-            <Text style={styles.cancelText}>取消</Text>
+            <Text style={styles.cancelText}>{t('common.cancel')}</Text>
           </TouchableOpacity>
-          <Text style={styles.title}>選擇地點</Text>
+          <Text style={styles.title}>{t('mapPicker.title')}</Text>
           <TouchableOpacity
             onPress={() => {
               if (selectedCoords) {
@@ -174,7 +176,7 @@ export function MapPickerModal({
             disabled={!selectedCoords}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel="確認選擇位置"
+            accessibilityLabel={t('mapPicker.confirmA11y')}
           >
             <Text
               style={[
@@ -182,7 +184,7 @@ export function MapPickerModal({
                 !selectedCoords && styles.confirmTextDisabled,
               ]}
             >
-              確認
+              {t('common.confirm')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -190,8 +192,11 @@ export function MapPickerModal({
         <View style={styles.infoBar}>
           <Text style={styles.infoText}>
             {selectedCoords
-              ? `已選座標：${selectedCoords.lat.toFixed(6)}, ${selectedCoords.lng.toFixed(6)}（可點擊或拖曳圖釘調整）`
-              : '請點擊地圖上的位置來放置圖釘'}
+              ? t('mapPicker.selectedCoords', {
+                  lat: selectedCoords.lat.toFixed(6),
+                  lng: selectedCoords.lng.toFixed(6),
+                })
+              : t('mapPicker.tapToPlacePin')}
           </Text>
         </View>
 
@@ -227,7 +232,9 @@ export function MapPickerModal({
             disabled={!selectedCoords}
             activeOpacity={0.85}
           >
-            <Text style={styles.confirmButtonText}>確認此位置</Text>
+            <Text style={styles.confirmButtonText}>
+              {t('mapPicker.confirmLocation')}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>

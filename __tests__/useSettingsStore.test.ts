@@ -1,5 +1,7 @@
 /// <reference types="jest" />
 import * as settingsRepository from '../src/db/settingsRepository';
+import { getCurrentLocale, tStatic } from '../src/i18n';
+import { DEFAULT_LOCALE, type AppLocale } from '../src/i18n/types';
 import {
   DEFAULT_RECORDING_WAIT_SECONDS,
   getRecordingSilenceTimeoutMs,
@@ -8,6 +10,7 @@ import {
   normalizeRecordingWaitSeconds,
   RECORDING_WAIT_OPTIONS,
   setSettingsStorageAdapter,
+  SETTING_KEY_APP_LOCALE,
   SETTING_KEY_RECORDING_WAIT_SECONDS,
   useSettingsStore,
   type SettingsStorageAdapter,
@@ -24,6 +27,7 @@ describe('useSettingsStore', () => {
     setSettingsStorageAdapter(null);
     useSettingsStore.setState({
       recordingWaitSeconds: DEFAULT_RECORDING_WAIT_SECONDS,
+      locale: DEFAULT_LOCALE,
       isLoaded: false,
     });
   });
@@ -122,6 +126,54 @@ describe('useSettingsStore', () => {
     expect(useSettingsStore.getState().recordingWaitSeconds).toBe(
       DEFAULT_RECORDING_WAIT_SECONDS
     );
+    expect(useSettingsStore.getState().locale).toBe(DEFAULT_LOCALE);
     expect(useSettingsStore.getState().isLoaded).toBe(true);
+  });
+
+  it('loads and persists app_locale via storage adapter', async () => {
+    const adapter: SettingsStorageAdapter = {
+      getSetting: jest.fn(async (key: string) => {
+        if (key === SETTING_KEY_APP_LOCALE) return 'en';
+        if (key === SETTING_KEY_RECORDING_WAIT_SECONDS) return '3';
+        return null;
+      }),
+      setSetting: jest.fn().mockResolvedValue(undefined),
+    };
+    setSettingsStorageAdapter(adapter);
+
+    await useSettingsStore.getState().loadSettings();
+
+    expect(adapter.getSetting).toHaveBeenCalledWith(SETTING_KEY_APP_LOCALE);
+    expect(useSettingsStore.getState().locale).toBe('en');
+    expect(getCurrentLocale()).toBe('en');
+    expect(tStatic('nav.settings')).toBe('Settings');
+    expect(useSettingsStore.getState().recordingWaitSeconds).toBe(3);
+
+    await useSettingsStore.getState().setLocale('zh-TW');
+    expect(useSettingsStore.getState().locale).toBe('zh-TW');
+    expect(getCurrentLocale()).toBe('zh-TW');
+    expect(tStatic('nav.settings')).toBe('設定');
+    expect(adapter.setSetting).toHaveBeenCalledWith(
+      SETTING_KEY_APP_LOCALE,
+      'zh-TW'
+    );
+  });
+
+  it('ignores invalid locale values when setting or loading', async () => {
+    const adapter: SettingsStorageAdapter = {
+      getSetting: jest.fn(async (key: string) => {
+        if (key === SETTING_KEY_APP_LOCALE) return 'fr-FR';
+        return null;
+      }),
+      setSetting: jest.fn().mockResolvedValue(undefined),
+    };
+    setSettingsStorageAdapter(adapter);
+
+    await useSettingsStore.getState().loadSettings();
+    expect(useSettingsStore.getState().locale).toBe(DEFAULT_LOCALE);
+
+    await useSettingsStore.getState().setLocale('de' as AppLocale);
+    expect(useSettingsStore.getState().locale).toBe(DEFAULT_LOCALE);
+    expect(adapter.setSetting).not.toHaveBeenCalled();
   });
 });

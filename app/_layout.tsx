@@ -1,11 +1,13 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
+import { useTranslation } from '../src/i18n';
 import { useFavoriteLocationStore } from '../src/store/useFavoriteLocationStore';
 import { useRecordStore } from '../src/store/useRecordStore';
 import { useSettingsStore } from '../src/store/useSettingsStore';
 
 export default function RootLayout() {
+  const { t } = useTranslation();
   const initialize = useRecordStore((state) => state.initialize);
   const loadFavorites = useFavoriteLocationStore(
     (state) => state.loadFavorites,
@@ -27,20 +29,20 @@ export default function RootLayout() {
         <Stack.Screen
           name="help"
           options={{
-            title: '使用說明',
+            title: t('nav.help'),
             presentation: 'modal',
           }}
         />
         <Stack.Screen
           name="settings"
           options={{
-            title: '設定',
+            title: t('nav.settings'),
           }}
         />
         <Stack.Screen
           name="favorite-locations"
           options={{
-            title: '常用 GPS 座標',
+            title: t('nav.favoriteLocations'),
           }}
         />
       </Stack>

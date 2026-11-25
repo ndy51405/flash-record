@@ -3,6 +3,7 @@ import {
   formatGpsCoordinates,
   parseGpsCoordinateInput,
 } from '../src/utils/gpsCoordinates';
+import { useLocaleStore } from '../src/i18n';
 
 describe('gpsCoordinates', () => {
   describe('parseGpsCoordinateInput', () => {
@@ -113,6 +114,27 @@ describe('gpsCoordinates', () => {
         valid: false,
         error: expect.stringContaining('-180'),
       });
+    });
+
+    it('returns English validation error messages when locale is en', () => {
+      const prevLocale = useLocaleStore.getState().locale;
+      useLocaleStore.setState({ locale: 'en' });
+      try {
+        expect(parseGpsCoordinateInput('')).toEqual({
+          valid: false,
+          error: expect.stringContaining('GPS coordinates'),
+        });
+        expect(parseGpsCoordinateInput('95, 121')).toEqual({
+          valid: false,
+          error: 'Latitude must be between -90 and 90',
+        });
+        expect(parseGpsCoordinateInput('25, 185')).toEqual({
+          valid: false,
+          error: 'Longitude must be between -180 and 180',
+        });
+      } finally {
+        useLocaleStore.setState({ locale: prevLocale });
+      }
     });
   });
 

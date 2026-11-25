@@ -19,6 +19,7 @@ import {
 } from '../src/components/RecordEditorModal';
 import { RecordingOverlay } from '../src/components/RecordingOverlay';
 import { ViewModeSwitcher } from '../src/components/ViewModeSwitcher';
+import { useTranslation } from '../src/i18n';
 import { useRecordStore } from '../src/store/useRecordStore';
 import type { RecordItem, RecordSection } from '../src/types/record';
 import { formatTimeHHMM, groupRecordsByDate } from '../src/utils/dateGrouping';
@@ -56,6 +57,7 @@ function GearGlyph() {
 }
 
 export default function HomeScreen() {
+  const { t, locale } = useTranslation();
   const insets = useSafeAreaInsets();
 
   const records = useRecordStore((s) => s.records);
@@ -120,8 +122,8 @@ export default function HomeScreen() {
   }, [lastSavedRecord, dismissSnackbar]);
 
   const sections: RecordSection[] = useMemo(
-    () => groupRecordsByDate(records),
-    [records],
+    () => groupRecordsByDate(records, undefined, locale),
+    [records, locale],
   );
 
   const handleOpenManualAdd = useCallback(() => {
@@ -199,7 +201,7 @@ export default function HomeScreen() {
             style={styles.searchInput}
             value={inputQuery}
             onChangeText={setInputQuery}
-            placeholder="搜尋紀錄"
+            placeholder={t('home.searchPlaceholder')}
             placeholderTextColor="#9CA3AF"
             returnKeyType="search"
             clearButtonMode="never"
@@ -209,7 +211,7 @@ export default function HomeScreen() {
               style={styles.clearButton}
               onPress={() => setInputQuery('')}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityLabel="清除搜尋"
+              accessibilityLabel={t('home.clearSearchA11y')}
             >
               <Text style={styles.clearButtonText}>×</Text>
             </TouchableOpacity>
@@ -221,7 +223,7 @@ export default function HomeScreen() {
           onPress={handleOpenManualAdd}
           activeOpacity={0.75}
           accessibilityRole="button"
-          accessibilityLabel="手動新增"
+          accessibilityLabel={t('home.manualAddA11y')}
         >
           <Text style={styles.iconText}>+</Text>
         </TouchableOpacity>
@@ -231,7 +233,7 @@ export default function HomeScreen() {
             style={styles.iconButton}
             activeOpacity={0.75}
             accessibilityRole="button"
-            accessibilityLabel="使用說明"
+            accessibilityLabel={t('home.helpA11y')}
           >
             <Text style={styles.iconText}>?</Text>
           </TouchableOpacity>
@@ -241,7 +243,7 @@ export default function HomeScreen() {
       {/* Compact mic denied strip when records already exist */}
       {micPermissionDenied && records.length > 0 ? (
         <View style={styles.compactBanner}>
-          <Text style={styles.compactBannerText}>尚未開啟麥克風權限</Text>
+          <Text style={styles.compactBannerText}>{t('home.micDeniedBanner')}</Text>
           <TouchableOpacity
             style={styles.compactBannerAction}
             onPress={() => {
@@ -249,7 +251,7 @@ export default function HomeScreen() {
             }}
             activeOpacity={0.75}
           >
-            <Text style={styles.compactBannerActionText}>設定</Text>
+            <Text style={styles.compactBannerActionText}>{t('common.settings')}</Text>
           </TouchableOpacity>
         </View>
       ) : null}
@@ -265,12 +267,12 @@ export default function HomeScreen() {
             onPress={handleOpenManualAdd}
             activeOpacity={0.75}
           >
-            <Text style={styles.errorActionText}>手動輸入</Text>
+            <Text style={styles.errorActionText}>{t('common.manualInput')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={clearSpeechError}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel="關閉提示"
+            accessibilityLabel={t('home.dismissErrorA11y')}
           >
             <Text style={styles.errorDismissText}>×</Text>
           </TouchableOpacity>
@@ -314,13 +316,13 @@ export default function HomeScreen() {
           ]}
         >
           <Text style={styles.snackbarText} numberOfLines={1}>
-            已紀錄 · {formatTimeHHMM(lastSavedRecord.occurredAt)}
+            {t('home.savedSnackbar', { time: formatTimeHHMM(lastSavedRecord.occurredAt) })}
           </Text>
           <TouchableOpacity
             onPress={handleEditFromSnackbar}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={styles.snackbarAction}>編輯</Text>
+            <Text style={styles.snackbarAction}>{t('common.edit')}</Text>
           </TouchableOpacity>
         </View>
       ) : null}
@@ -345,7 +347,7 @@ export default function HomeScreen() {
           }}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="開始語音錄音"
+          accessibilityLabel={t('home.startVoiceA11y')}
         >
           <MicGlyph />
         </TouchableOpacity>
@@ -363,7 +365,7 @@ export default function HomeScreen() {
           }}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel="設定"
+          accessibilityLabel={t('home.settingsA11y')}
         >
           <GearGlyph />
         </TouchableOpacity>

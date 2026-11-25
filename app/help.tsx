@@ -7,120 +7,85 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useTranslation } from '../src/i18n';
 
 export default function HelpScreen() {
+  const { t } = useTranslation();
+
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
     >
       <View style={styles.section}>
-        <Text style={styles.heading}>極速語音紀錄</Text>
+        <Text style={styles.heading}>{t('help.voiceSectionTitle')}</Text>
         <View style={styles.card}>
-          <Text style={styles.body}>
-            • 開啟 APP 即自動進入錄音狀態，說完行程並停頓約 1.5～2 秒將自動結束並存檔。
-          </Text>
-          <Text style={styles.body}>
-            • 若開啟後 5 秒未偵測到語音，錄音面板會自動關閉，不產生空白紀錄。
-          </Text>
-          <Text style={styles.body}>
-            • 切換至背景超過 30 秒後再次回到 APP，將自動啟動錄音；30 秒內切回則可隨時點擊右下角麥克風按鈕開始錄音。
-          </Text>
-          <Text style={styles.body}>
-            • 點擊任一紀錄可編輯文字、調整事件日期與時間或刪除；頂部「+」可手動打字補記。
-          </Text>
+          <Text style={styles.body}>{t('help.voiceBullet1')}</Text>
+          <Text style={styles.body}>{t('help.voiceBullet2')}</Text>
+          <Text style={styles.body}>{t('help.voiceBullet3')}</Text>
+          <Text style={styles.body}>{t('help.voiceBullet4')}</Text>
         </View>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.heading}>中文口語時間範例</Text>
+        <Text style={styles.heading}>{t('help.timeSectionTitle')}</Text>
         <View style={styles.card}>
-          <Text style={styles.subheading}>相對時間</Text>
-          <Text style={styles.example}>
-            • 「剛剛抵達台北車站」→ 約 1 分鐘前 · 抵達台北車站
-          </Text>
-          <Text style={styles.example}>
-            • 「10分鐘前離開公司」→ 10 分鐘前 · 離開公司
-          </Text>
-          <Text style={styles.example}>
-            • 「半小時前搭上高鐵」→ 30 分鐘前 · 搭上高鐵
-          </Text>
-          <Text style={styles.example}>
-            • 「兩小時前吃午餐」→ 2 小時前 · 吃午餐
-          </Text>
+          <Text style={styles.subheading}>{t('help.relativeTimeTitle')}</Text>
+          <Text style={styles.example}>{t('help.relativeExample1')}</Text>
+          <Text style={styles.example}>{t('help.relativeExample2')}</Text>
+          <Text style={styles.example}>{t('help.relativeExample3')}</Text>
+          <Text style={styles.example}>{t('help.relativeExample4')}</Text>
 
           <Text style={[styles.subheading, styles.subheadingSpacing]}>
-            日期與時段
+            {t('help.datePeriodTitle')}
           </Text>
-          <Text style={styles.example}>
-            • 「今天8點出門」→ 智慧推斷最近過去的 08:00 或 20:00
-          </Text>
-          <Text style={styles.example}>
-            • 「昨天晚上8點半到家」→ 昨日 20:30 · 到家
-          </Text>
-          <Text style={styles.example}>
-            • 「前天中午12點開會」→ 前日 12:00 · 開會
-          </Text>
+          <Text style={styles.example}>{t('help.datePeriodExample1')}</Text>
+          <Text style={styles.example}>{t('help.datePeriodExample2')}</Text>
+          <Text style={styles.example}>{t('help.datePeriodExample3')}</Text>
 
           <Text style={[styles.subheading, styles.subheadingSpacing]}>
-            明確日期與未指定時間
+            {t('help.explicitDateTitle')}
           </Text>
-          <Text style={styles.example}>
-            • 「11月18日下午2點抵達台中」→ 11/18 14:00 · 抵達台中
-          </Text>
-          <Text style={styles.example}>
-            • 「抵達台北車站」→ 使用當下時間
-          </Text>
-          <Text style={styles.note}>
-            時間以藍色與圓點標示，代表為語音解析或手動指定的事件時間。
-          </Text>
+          <Text style={styles.example}>{t('help.explicitDateExample1')}</Text>
+          <Text style={styles.example}>{t('help.explicitDateExample2')}</Text>
+          <Text style={styles.note}>{t('help.timeNote')}</Text>
         </View>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.heading}>GPS 定位標記說明</Text>
+        <Text style={styles.heading}>{t('help.gpsSectionTitle')}</Text>
         <View style={styles.card}>
           <View style={styles.legendRow}>
             <View style={styles.legendBadge}>
               <View style={[styles.dot, styles.dotPrecise]} />
-              <Text style={styles.legendBadgeText}>GPS</Text>
+              <Text style={styles.legendBadgeText}>{t('common.gps')}</Text>
             </View>
-            <Text style={styles.legendText}>
-              精準定位完成（點擊標記可一鍵複製經緯度）
-            </Text>
+            <Text style={styles.legendText}>{t('help.gpsPreciseDesc')}</Text>
           </View>
 
           <View style={styles.legendRow}>
             <View style={styles.legendBadge}>
               <View style={[styles.dot, styles.dotCached]} />
-              <Text style={styles.legendBadgeText}>GPS</Text>
+              <Text style={styles.legendBadgeText}>{t('common.gps')}</Text>
             </View>
-            <Text style={styles.legendText}>
-              使用近期快取座標（不拖慢存檔速度）
-            </Text>
+            <Text style={styles.legendText}>{t('help.gpsCachedDesc')}</Text>
           </View>
 
           <View style={styles.legendRow}>
             <View style={styles.legendPending}>
               <View style={[styles.dot, styles.dotPending]} />
             </View>
-            <Text style={styles.legendText}>
-              背景取得精準定位中，取得後將自動補寫
-            </Text>
+            <Text style={styles.legendText}>{t('help.gpsPendingDesc')}</Text>
           </View>
 
-          <Text style={styles.note}>
-            若未授權定位或室內無訊號，將不顯示定位標記，且完全不影響錄音與存檔。
-          </Text>
+          <Text style={styles.note}>{t('help.gpsNote')}</Text>
         </View>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.heading}>系統權限</Text>
+        <Text style={styles.heading}>{t('help.permissionsSectionTitle')}</Text>
         <View style={styles.card}>
-          <Text style={styles.body}>
-            語音紀錄需要「麥克風 / 語音辨識」權限；自動記錄地點則需要「使用期間定位」權限。可隨時前往系統設定調整。
-          </Text>
+          <Text style={styles.body}>{t('help.permissionsBody')}</Text>
           <TouchableOpacity
             style={styles.settingsButton}
             onPress={() => {
@@ -128,9 +93,11 @@ export default function HelpScreen() {
             }}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="前往系統設定"
+            accessibilityLabel={t('help.openSystemSettings')}
           >
-            <Text style={styles.settingsButtonText}>前往系統設定</Text>
+            <Text style={styles.settingsButtonText}>
+              {t('help.openSystemSettings')}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>

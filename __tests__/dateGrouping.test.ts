@@ -2,6 +2,7 @@
 import { RecordItem } from '../src/types/record';
 import {
   formatDateTimeLabel,
+  formatSectionDateHeader,
   formatTimeHHMM,
   groupRecordsByDate,
 } from '../src/utils/dateGrouping';
@@ -219,6 +220,72 @@ describe('dateGrouping', () => {
       const sections = groupRecordsByDate([tomorrowRecord], now);
       expect(sections[0].title).toBe('2026/11/21 (六)');
       expect(sections[0].dateKey).toBe('2026-11-21');
+    });
+
+    describe('English locale (en)', () => {
+      it('groups records into Today, Yesterday, and YYYY/MM/DD (Weekday)', () => {
+        const rOlder = makeRecord({
+          id: 'older',
+          occurredAt: new Date(2026, 10, 18, 9, 0).getTime(), // 2026/11/18 (Wed)
+        });
+        const rYesterday = makeRecord({
+          id: 'yesterday',
+          occurredAt: new Date(2026, 10, 19, 20, 15).getTime(),
+        });
+        const rToday = makeRecord({
+          id: 'today',
+          occurredAt: new Date(2026, 10, 20, 14, 45).getTime(),
+        });
+
+        const sections = groupRecordsByDate([rOlder, rYesterday, rToday], now, 'en');
+
+        expect(sections.map((s) => s.title)).toEqual([
+          'Today',
+          'Yesterday',
+          '2026/11/18 (Wed)',
+        ]);
+      });
+
+      it('formats all seven English weekday labels correctly', () => {
+        // 2026-11-08 (Sun) through 2026-11-14 (Sat)
+        const expected = [
+          { day: 8, title: '2026/11/08 (Sun)' },
+          { day: 9, title: '2026/11/09 (Mon)' },
+          { day: 10, title: '2026/11/10 (Tue)' },
+          { day: 11, title: '2026/11/11 (Wed)' },
+          { day: 12, title: '2026/11/12 (Thu)' },
+          { day: 13, title: '2026/11/13 (Fri)' },
+          { day: 14, title: '2026/11/14 (Sat)' },
+        ];
+
+        const records = expected.map(({ day }) =>
+          makeRecord({
+            id: `en-day-${day}`,
+            occurredAt: new Date(2026, 10, day, 12, 0, 0).getTime(),
+          })
+        );
+
+        const sections = groupRecordsByDate(records, now, 'en');
+        expect(sections.map((s) => s.title)).toEqual(
+          expected.map((e) => e.title).reverse()
+        );
+      });
+    });
+  });
+
+  describe('formatSectionDateHeader', () => {
+    const now = new Date(2026, 10, 20, 15, 30, 0);
+
+    it('defaults to zh-TW', () => {
+      expect(formatSectionDateHeader(new Date(2026, 10, 20, 8, 0), now)).toBe('今天');
+      expect(formatSectionDateHeader(new Date(2026, 10, 19, 8, 0), now)).toBe('昨天');
+      expect(formatSectionDateHeader(new Date(2026, 10, 18, 8, 0), now)).toBe('2026/11/18 (三)');
+    });
+
+    it('formats Today, Yesterday, and weekday in English', () => {
+      expect(formatSectionDateHeader(new Date(2026, 10, 20, 8, 0), now, 'en')).toBe('Today');
+      expect(formatSectionDateHeader(new Date(2026, 10, 19, 8, 0), now, 'en')).toBe('Yesterday');
+      expect(formatSectionDateHeader(new Date(2026, 10, 18, 8, 0), now, 'en')).toBe('2026/11/18 (Wed)');
     });
   });
 });

@@ -22,6 +22,7 @@ import {
   type SpeechSessionHandle,
 } from '../services/speechService';
 import { parseSpokenTime } from '../services/timeParser';
+import { tStatic } from '../i18n/useTranslation';
 import { useSettingsStore } from './useSettingsStore';
 import type {
   RecordItem,
@@ -210,7 +211,7 @@ export const useRecordStore = create<RecordStoreState>((set, get) => {
         recordingState: 'idle',
         partialTranscript: '',
         volumeLevel: 0,
-        speechError: '儲存紀錄失敗，請重試。',
+        speechError: tStatic('storeError.saveFailed'),
       });
     }
   };

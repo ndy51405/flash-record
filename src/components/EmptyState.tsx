@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useTranslation } from '../i18n';
 
 export interface EmptyStateProps {
   variant: 'empty' | 'search' | 'micDenied';
@@ -13,10 +14,12 @@ export interface EmptyStateProps {
 }
 
 export function EmptyState({ variant, onOpenManualAdd }: EmptyStateProps) {
+  const { t } = useTranslation();
+
   if (variant === 'micDenied') {
     return (
       <View style={styles.container}>
-        <Text style={styles.title}>尚未開啟麥克風權限</Text>
+        <Text style={styles.title}>{t('empty.micDeniedTitle')}</Text>
         <View style={styles.actionsRow}>
           <TouchableOpacity
             style={styles.secondaryButton}
@@ -25,9 +28,11 @@ export function EmptyState({ variant, onOpenManualAdd }: EmptyStateProps) {
             }}
             activeOpacity={0.75}
             accessibilityRole="button"
-            accessibilityLabel="開啟設定"
+            accessibilityLabel={t('common.openSettings')}
           >
-            <Text style={styles.secondaryButtonText}>開啟設定</Text>
+            <Text style={styles.secondaryButtonText}>
+              {t('common.openSettings')}
+            </Text>
           </TouchableOpacity>
           {onOpenManualAdd ? (
             <TouchableOpacity
@@ -35,9 +40,11 @@ export function EmptyState({ variant, onOpenManualAdd }: EmptyStateProps) {
               onPress={onOpenManualAdd}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel="手動輸入"
+              accessibilityLabel={t('common.manualInput')}
             >
-              <Text style={styles.primaryButtonText}>手動輸入</Text>
+              <Text style={styles.primaryButtonText}>
+                {t('common.manualInput')}
+              </Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -48,7 +55,7 @@ export function EmptyState({ variant, onOpenManualAdd }: EmptyStateProps) {
   return (
     <View style={styles.container}>
       <Text style={styles.mutedText}>
-        {variant === 'search' ? '找不到相符的紀錄' : '尚無紀錄'}
+        {variant === 'search' ? t('empty.noSearchResults') : t('empty.noRecords')}
       </Text>
     </View>
   );

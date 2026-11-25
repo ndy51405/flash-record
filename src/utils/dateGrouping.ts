@@ -1,6 +1,15 @@
+import type { AppLocale } from '../i18n/types';
 import { RecordItem, RecordSection } from '../types/record';
 
-const WEEKDAY_LABELS = ['日', '一', '二', '三', '四', '五', '六'] as const;
+const WEEKDAY_LABELS: Record<AppLocale, readonly string[]> = {
+  'zh-TW': ['日', '一', '二', '三', '四', '五', '六'],
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+};
+
+const RELATIVE_DAY_LABELS: Record<AppLocale, { today: string; yesterday: string }> = {
+  'zh-TW': { today: '今天', yesterday: '昨天' },
+  en: { today: 'Today', yesterday: 'Yesterday' },
+};
 
 function pad2(value: number): string {
   return String(value).padStart(2, '0');
@@ -13,19 +22,45 @@ function getLocalDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function formatDateHeader(date: Date, todayKey: string, yesterdayKey: string): string {
+function formatDateHeaderWithKeys(
+  date: Date,
+  todayKey: string,
+  yesterdayKey: string,
+  locale: AppLocale = 'zh-TW'
+): string {
+  const effectiveLocale: AppLocale = locale === 'en' ? 'en' : 'zh-TW';
   const key = getLocalDateKey(date);
   if (key === todayKey) {
-    return '今天';
+    return RELATIVE_DAY_LABELS[effectiveLocale].today;
   }
   if (key === yesterdayKey) {
-    return '昨天';
+    return RELATIVE_DAY_LABELS[effectiveLocale].yesterday;
   }
   const year = date.getFullYear();
   const month = pad2(date.getMonth() + 1);
   const day = pad2(date.getDate());
-  const weekday = WEEKDAY_LABELS[date.getDay()];
+  const weekday = WEEKDAY_LABELS[effectiveLocale][date.getDay()];
   return `${year}/${month}/${day} (${weekday})`;
+}
+
+/**
+ * Formats a section date header relative to `now` for the given locale.
+ * - 'zh-TW': "今天", "昨天", or "YYYY/MM/DD (三)"
+ * - 'en': "Today", "Yesterday", or "YYYY/MM/DD (Wed)"
+ */
+export function formatSectionDateHeader(
+  date: Date,
+  now: Date = new Date(),
+  locale: AppLocale = 'zh-TW'
+): string {
+  const todayKey = getLocalDateKey(now);
+  const yesterdayDate = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - 1
+  );
+  const yesterdayKey = getLocalDateKey(yesterdayDate);
+  return formatDateHeaderWithKeys(date, todayKey, yesterdayKey, locale);
 }
 
 /**
@@ -49,11 +84,12 @@ export function formatDateTimeLabel(timestampMs: number): string {
 
 /**
  * Groups records by local calendar day into sections ordered newest-first.
- * Section titles use "今天", "昨天", or "YYYY/MM/DD (X)" (e.g. "2026/11/18 (三)").
+ * Section titles use "今天"/"Today", "昨天"/"Yesterday", or "YYYY/MM/DD (X)".
  */
 export function groupRecordsByDate(
   records: RecordItem[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  locale: AppLocale = 'zh-TW'
 ): RecordSection[] {
   if (records.length === 0) {
     return [];
@@ -81,7 +117,7 @@ export function groupRecordsByDate(
     if (!section) {
       section = {
         dateKey,
-        title: formatDateHeader(date, todayKey, yesterdayKey),
+        title: formatDateHeaderWithKeys(date, todayKey, yesterdayKey, locale),
         data: [],
       };
       sectionMap.set(dateKey, section);

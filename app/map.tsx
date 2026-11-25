@@ -13,6 +13,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { ViewModeSwitcher } from '../src/components/ViewModeSwitcher';
+import { useTranslation } from '../src/i18n';
 import { useRecordStore } from '../src/store/useRecordStore';
 import type { RecordItem } from '../src/types/record';
 import { formatDateTimeLabel, formatTimeHHMM } from '../src/utils/dateGrouping';
@@ -164,6 +165,7 @@ function buildMapHtml(): string {
 }
 
 export default function MapScreen() {
+  const { t, locale } = useTranslation();
   const insets = useSafeAreaInsets();
   const records = useRecordStore((s) => s.records);
   const webViewRef = useRef<WebViewHandle | null>(null);
@@ -250,21 +252,24 @@ export default function MapScreen() {
       {/* Top date filter bar */}
       <View style={styles.topBar}>
         <View style={styles.topHeaderRow}>
-          <Text style={styles.screenTitle}>地圖</Text>
+          <Text style={styles.screenTitle}>{t('map.title')}</Text>
           <Text style={styles.countText}>
             {selectedDateKey
-              ? `${formatDateKeyLabel(selectedDateKey)} · ${displayedRecords.length} 筆軌跡`
-              : `全部日期 · ${displayedRecords.length} 筆座標`}
+              ? t('map.dayCount', {
+                  date: formatDateKeyLabel(selectedDateKey),
+                  count: displayedRecords.length,
+                })
+              : t('map.allDatesCount', { count: displayedRecords.length })}
           </Text>
           <TouchableOpacity
             style={styles.datePickerButton}
             onPress={handleOpenDatePicker}
             activeOpacity={0.75}
             accessibilityRole="button"
-            accessibilityLabel="選擇日期"
+            accessibilityLabel={t('map.selectDate')}
           >
             <Text style={styles.datePickerButtonText}>
-              {selectedDateKey ? formatDateKeyLabel(selectedDateKey) : '選擇日期'}
+              {selectedDateKey ? formatDateKeyLabel(selectedDateKey) : t('map.selectDate')}
             </Text>
           </TouchableOpacity>
           {selectedDateKey ? (
@@ -276,9 +281,9 @@ export default function MapScreen() {
               }}
               activeOpacity={0.75}
               accessibilityRole="button"
-              accessibilityLabel="清除日期篩選"
+              accessibilityLabel={t('map.clearDateFilterA11y')}
             >
-              <Text style={styles.clearDateButtonText}>清除</Text>
+              <Text style={styles.clearDateButtonText}>{t('common.clear')}</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -305,7 +310,7 @@ export default function MapScreen() {
                 selectedDateKey === null && styles.chipTextActive,
               ]}
             >
-              全部日期
+              {t('map.allDates')}
             </Text>
           </TouchableOpacity>
 
@@ -337,6 +342,7 @@ export default function MapScreen() {
               }
               mode="date"
               display="compact"
+              locale={locale}
               onChange={(_event, date) => {
                 if (date) {
                   setSelectedDateKey(toLocalDateKey(date.getTime()));
@@ -366,8 +372,8 @@ export default function MapScreen() {
             <View style={styles.emptyCard}>
               <Text style={styles.emptyCardText}>
                 {selectedDateKey
-                  ? '此日期沒有包含 GPS 座標的紀錄'
-                  : '目前沒有包含 GPS 座標的紀錄'}
+                  ? t('map.emptyForDate')
+                  : t('map.emptyAll')}
               </Text>
             </View>
           </View>
