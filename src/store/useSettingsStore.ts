@@ -6,7 +6,7 @@ import {
 } from '../i18n/localeState';
 import { DEFAULT_LOCALE, isAppLocale, type AppLocale } from '../i18n/types';
 
-export const RECORDING_WAIT_OPTIONS = [1, 1.5, 2, 3, 4, 5] as const;
+export const RECORDING_WAIT_OPTIONS = [2, 3, 5] as const;
 export const DEFAULT_RECORDING_WAIT_SECONDS = 2;
 export const MIN_RECORDING_WAIT_SECONDS = 1;
 export const MAX_RECORDING_WAIT_SECONDS = 10;

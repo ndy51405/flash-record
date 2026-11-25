@@ -54,7 +54,7 @@ describe('useSettingsStore', () => {
   });
 
   it('exposes expected default state and selectable wait options', () => {
-    expect(RECORDING_WAIT_OPTIONS).toEqual([1, 1.5, 2, 3, 4, 5]);
+    expect(RECORDING_WAIT_OPTIONS).toEqual([2, 3, 5]);
     expect(useSettingsStore.getState().recordingWaitSeconds).toBe(2);
     expect(useSettingsStore.getState().isLoaded).toBe(false);
     expect(useSettingsStore.getState().getRecordingSilenceTimeoutMs()).toBe(2000);
