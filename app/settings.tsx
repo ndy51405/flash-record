@@ -167,6 +167,25 @@ export default function SettingsScreen() {
           </View>
         </View>
       </View>
+
+      <View style={styles.section}>
+        <Text style={styles.heading}>{t('settings.helpSection')}</Text>
+        <View style={styles.card}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => router.push('/help')}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={t('nav.help')}
+          >
+            <View style={styles.rowTextGroup}>
+              <Text style={styles.rowTitle}>{t('nav.help')}</Text>
+              <Text style={styles.rowSubtitle}>{t('settings.helpDesc')}</Text>
+            </View>
+            <Text style={styles.chevron}>›</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
     </ScrollView>
   );
 }

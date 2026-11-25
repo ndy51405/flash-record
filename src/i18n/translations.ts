@@ -26,6 +26,9 @@ const zhTW = {
   // Home Screen (app/index.tsx)
   'home.searchPlaceholder': '搜尋紀錄',
   'home.clearSearchA11y': '清除搜尋',
+  'home.dateFilter': '日期',
+  'home.dateFilterA11y': '依日期篩選',
+  'home.clearDateFilterA11y': '清除日期篩選',
   'home.manualAddA11y': '手動新增',
   'home.helpA11y': '使用說明',
   'home.settingsA11y': '設定',
@@ -142,6 +145,8 @@ const zhTW = {
   'settings.languageDesc': '切換介面顯示語言（不影響已紀錄的文字內容與常用位置名稱）',
   'settings.localeZhTW': '繁體中文',
   'settings.localeEn': 'English',
+  'settings.helpSection': 'Help & Info',
+  'settings.helpDesc': 'View voice recording, spoken time parsing, and GPS guide',
 
   // Favorite Locations Screen (app/favorite-locations.tsx)
   'favorites.title': '常用 GPS 座標',
@@ -218,6 +223,9 @@ const en: Record<TranslationKey, string> = {
   // Home Screen (app/index.tsx)
   'home.searchPlaceholder': 'Search records',
   'home.clearSearchA11y': 'Clear search',
+  'home.dateFilter': 'Date',
+  'home.dateFilterA11y': 'Filter by date',
+  'home.clearDateFilterA11y': 'Clear date filter',
   'home.manualAddA11y': 'Add manually',
   'home.helpA11y': 'Help',
   'home.settingsA11y': 'Settings',
@@ -334,6 +342,8 @@ const en: Record<TranslationKey, string> = {
   'settings.languageDesc': 'Switch interface language (your saved records and favorite location names stay unchanged)',
   'settings.localeZhTW': '繁體中文',
   'settings.localeEn': 'English',
+  'settings.helpSection': 'Help & Info',
+  'settings.helpDesc': 'View voice recording, spoken time parsing, and GPS guide',
 
   // Favorite Locations Screen (app/favorite-locations.tsx)
   'favorites.title': 'Favorite GPS Locations',

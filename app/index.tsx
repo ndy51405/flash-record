@@ -1,8 +1,12 @@
-import { Link, router } from 'expo-router';
+import DateTimePicker, {
+  DateTimePickerAndroid,
+} from '@react-native-community/datetimepicker';
+import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
   Linking,
+  Platform,
   SectionList,
   StyleSheet,
   Text,
@@ -26,6 +30,25 @@ import { formatTimeHHMM, groupRecordsByDate } from '../src/utils/dateGrouping';
 
 const SEARCH_DEBOUNCE_MS = 150;
 const SNACKBAR_DURATION_MS = 3000;
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function toLocalDateKey(timestampMs: number): string {
+  const d = new Date(timestampMs);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function formatDateKeyShort(dateKey: string): string {
+  const [, m, d] = dateKey.split('-');
+  return `${m}/${d}`;
+}
+
+function dateKeyToDate(dateKey: string): Date {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
 
 function MicGlyph() {
   return (
@@ -83,6 +106,8 @@ export default function HomeScreen() {
   const handleAppStateChange = useRecordStore((s) => s.handleAppStateChange);
 
   const [inputQuery, setInputQuery] = useState(searchQuery);
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
+  const [showIosDatePicker, setShowIosDatePicker] = useState(false);
   const [editorVisible, setEditorVisible] = useState(false);
   const [editingRecord, setEditingRecord] = useState<RecordItem | null>(null);
   const didMountSearchRef = useRef(false);
@@ -121,10 +146,34 @@ export default function HomeScreen() {
     return () => clearTimeout(timer);
   }, [lastSavedRecord, dismissSnackbar]);
 
+  const filteredRecords = useMemo(() => {
+    if (!selectedDateKey) {
+      return records;
+    }
+    return records.filter((r) => toLocalDateKey(r.occurredAt) === selectedDateKey);
+  }, [records, selectedDateKey]);
+
   const sections: RecordSection[] = useMemo(
-    () => groupRecordsByDate(records, undefined, locale),
-    [records, locale],
+    () => groupRecordsByDate(filteredRecords, undefined, locale),
+    [filteredRecords, locale],
   );
+
+  const handleOpenDatePicker = useCallback(() => {
+    const current = selectedDateKey ? dateKeyToDate(selectedDateKey) : new Date();
+    if (Platform.OS === 'android') {
+      DateTimePickerAndroid.open({
+        value: current,
+        mode: 'date',
+        onValueChange: (_event, date) => {
+          if (date) {
+            setSelectedDateKey(toLocalDateKey(date.getTime()));
+          }
+        },
+      });
+    } else {
+      setShowIosDatePicker((prev) => !prev);
+    }
+  }, [selectedDateKey]);
 
   const handleOpenManualAdd = useCallback(() => {
     if (recordingState === 'listening') {
@@ -183,7 +232,7 @@ export default function HomeScreen() {
   }, [lastSavedRecord, dismissSnackbar]);
 
   const emptyVariant =
-    searchQuery.trim().length > 0
+    searchQuery.trim().length > 0 || selectedDateKey !== null
       ? 'search'
       : micPermissionDenied
         ? 'micDenied'
@@ -218,6 +267,47 @@ export default function HomeScreen() {
           ) : null}
         </View>
 
+        <View
+          style={[
+            styles.dateFilterGroup,
+            selectedDateKey !== null && styles.dateFilterGroupActive,
+          ]}
+        >
+          <TouchableOpacity
+            style={styles.dateFilterButton}
+            onPress={handleOpenDatePicker}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel={t('home.dateFilterA11y')}
+          >
+            <Text
+              style={[
+                styles.dateFilterText,
+                selectedDateKey !== null && styles.dateFilterTextActive,
+              ]}
+              numberOfLines={1}
+            >
+              {selectedDateKey
+                ? formatDateKeyShort(selectedDateKey)
+                : t('home.dateFilter')}
+            </Text>
+          </TouchableOpacity>
+          {selectedDateKey !== null ? (
+            <TouchableOpacity
+              style={styles.dateFilterClearButton}
+              onPress={() => {
+                setSelectedDateKey(null);
+                setShowIosDatePicker(false);
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel={t('home.clearDateFilterA11y')}
+            >
+              <Text style={styles.dateFilterClearText}>×</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
         <TouchableOpacity
           style={styles.iconButton}
           onPress={handleOpenManualAdd}
@@ -227,18 +317,29 @@ export default function HomeScreen() {
         >
           <Text style={styles.iconText}>+</Text>
         </TouchableOpacity>
-
-        <Link href="/help" asChild>
-          <TouchableOpacity
-            style={styles.iconButton}
-            activeOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityLabel={t('home.helpA11y')}
-          >
-            <Text style={styles.iconText}>?</Text>
-          </TouchableOpacity>
-        </Link>
       </View>
+
+      {Platform.OS === 'ios' && showIosDatePicker ? (
+        <View style={styles.iosDatePickerBar}>
+          <DateTimePicker
+            value={selectedDateKey ? dateKeyToDate(selectedDateKey) : new Date()}
+            mode="date"
+            display="compact"
+            locale={locale}
+            onChange={(_event, date) => {
+              if (date) {
+                setSelectedDateKey(toLocalDateKey(date.getTime()));
+              }
+            }}
+          />
+          <TouchableOpacity
+            onPress={() => setShowIosDatePicker(false)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Text style={styles.iosDatePickerDone}>{t('common.done')}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {/* Compact mic denied strip when records already exist */}
       {micPermissionDenied && records.length > 0 ? (
@@ -449,6 +550,63 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: '600',
     color: '#374151',
+  },
+  dateFilterGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 10,
+    gap: 4,
+  },
+  dateFilterGroupActive: {
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  dateFilterButton: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    height: '100%',
+  },
+  dateFilterText: {
+    fontSize: 13,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    color: '#374151',
+  },
+  dateFilterTextActive: {
+    color: '#2563EB',
+  },
+  dateFilterClearButton: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#BFDBFE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateFilterClearText: {
+    fontSize: 13,
+    lineHeight: 15,
+    fontWeight: '700',
+    color: '#1D4ED8',
+  },
+  iosDatePickerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E7EB',
+    backgroundColor: '#F9FAFB',
+  },
+  iosDatePickerDone: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#2563EB',
   },
   compactBanner: {
     flexDirection: 'row',
