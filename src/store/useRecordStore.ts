@@ -22,6 +22,7 @@ import {
   type SpeechSessionHandle,
 } from '../services/speechService';
 import { parseSpokenTime } from '../services/timeParser';
+import { useSettingsStore } from './useSettingsStore';
 import type {
   RecordItem,
   UpdateLocationInput,
@@ -321,48 +322,59 @@ export const useRecordStore = create<RecordStoreState>((set, get) => {
       const warmup = startLocationWarmup();
       activeLocationWarmup = warmup;
 
-      activeSpeechSession = startSpeechSession({
-        onPartialResult: (transcript) => {
-          set({ partialTranscript: transcript });
+      if (!useSettingsStore.getState().isLoaded) {
+        await useSettingsStore.getState().loadSettings();
+      }
+
+      const silenceTimeoutMs = useSettingsStore
+        .getState()
+        .getRecordingSilenceTimeoutMs();
+
+      activeSpeechSession = startSpeechSession(
+        {
+          onPartialResult: (transcript) => {
+            set({ partialTranscript: transcript });
+          },
+          onVolumeChange: (volume) => {
+            set({ volumeLevel: volume });
+          },
+          onComplete: (finalTranscript) => {
+            activeSpeechSession = null;
+            if (activeLocationWarmup === warmup) {
+              activeLocationWarmup = null;
+            }
+            void saveVoiceTranscript(finalTranscript, warmup);
+          },
+          onCancel: () => {
+            activeSpeechSession = null;
+            if (activeLocationWarmup === warmup) {
+              activeLocationWarmup = null;
+            }
+            warmup.cancel();
+            set({
+              recordingState: 'idle',
+              partialTranscript: '',
+              volumeLevel: 0,
+            });
+          },
+          onError: (message, code) => {
+            activeSpeechSession = null;
+            if (activeLocationWarmup === warmup) {
+              activeLocationWarmup = null;
+            }
+            warmup.cancel();
+            set({
+              recordingState: 'idle',
+              partialTranscript: '',
+              volumeLevel: 0,
+              speechError: message,
+              micPermissionDenied:
+                code === 'not-allowed' ? true : get().micPermissionDenied,
+            });
+          },
         },
-        onVolumeChange: (volume) => {
-          set({ volumeLevel: volume });
-        },
-        onComplete: (finalTranscript) => {
-          activeSpeechSession = null;
-          if (activeLocationWarmup === warmup) {
-            activeLocationWarmup = null;
-          }
-          void saveVoiceTranscript(finalTranscript, warmup);
-        },
-        onCancel: () => {
-          activeSpeechSession = null;
-          if (activeLocationWarmup === warmup) {
-            activeLocationWarmup = null;
-          }
-          warmup.cancel();
-          set({
-            recordingState: 'idle',
-            partialTranscript: '',
-            volumeLevel: 0,
-          });
-        },
-        onError: (message, code) => {
-          activeSpeechSession = null;
-          if (activeLocationWarmup === warmup) {
-            activeLocationWarmup = null;
-          }
-          warmup.cancel();
-          set({
-            recordingState: 'idle',
-            partialTranscript: '',
-            volumeLevel: 0,
-            speechError: message,
-            micPermissionDenied:
-              code === 'not-allowed' ? true : get().micPermissionDenied,
-          });
-        },
-      });
+        { silenceTimeoutMs }
+      );
     },
 
     finishVoiceSession: () => {

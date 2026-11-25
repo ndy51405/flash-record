@@ -113,8 +113,18 @@ export function startSpeechSession(
   options: SpeechSessionOptions = {}
 ): SpeechSessionHandle {
   const lang = options.lang ?? DEFAULT_SPEECH_LANG;
-  const silenceTimeoutMs = options.silenceTimeoutMs ?? SILENCE_AUTO_STOP_MS;
-  const noSpeechTimeoutMs = options.noSpeechTimeoutMs ?? NO_SPEECH_TIMEOUT_MS;
+  const silenceTimeoutMs =
+    typeof options.silenceTimeoutMs === 'number' &&
+    Number.isFinite(options.silenceTimeoutMs) &&
+    options.silenceTimeoutMs > 0
+      ? Math.round(options.silenceTimeoutMs)
+      : SILENCE_AUTO_STOP_MS;
+  const noSpeechTimeoutMs =
+    typeof options.noSpeechTimeoutMs === 'number' &&
+    Number.isFinite(options.noSpeechTimeoutMs) &&
+    options.noSpeechTimeoutMs > 0
+      ? Math.round(options.noSpeechTimeoutMs)
+      : NO_SPEECH_TIMEOUT_MS;
 
   let settled = false;
   let stopping = false;
@@ -294,14 +304,16 @@ export function startSpeechSession(
             settleComplete(trimmed);
             return;
           }
-          resetSilenceTimer();
+          if (!stopping) {
+            resetSilenceTimer();
+          }
         } else if (event.isFinal && stopping) {
           settleComplete(latestTranscript);
         }
       }
     ),
     ExpoSpeechRecognitionModule.addListener('speechend', () => {
-      if (settled) return;
+      if (settled || stopping) return;
       if (latestTranscript.trim().length > 0) {
         resetSilenceTimer();
       }

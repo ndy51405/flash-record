@@ -3,17 +3,20 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { useFavoriteLocationStore } from '../src/store/useFavoriteLocationStore';
 import { useRecordStore } from '../src/store/useRecordStore';
+import { useSettingsStore } from '../src/store/useSettingsStore';
 
 export default function RootLayout() {
   const initialize = useRecordStore((state) => state.initialize);
   const loadFavorites = useFavoriteLocationStore(
     (state) => state.loadFavorites,
   );
+  const loadSettings = useSettingsStore((state) => state.loadSettings);
 
   useEffect(() => {
+    void loadSettings();
     void initialize();
     void loadFavorites();
-  }, [initialize, loadFavorites]);
+  }, [initialize, loadFavorites, loadSettings]);
 
   return (
     <>

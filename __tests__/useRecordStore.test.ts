@@ -1,7 +1,12 @@
 /// <reference types="jest" />
 import * as recordRepository from '../src/db/recordRepository';
 import * as locationService from '../src/services/locationService';
+import * as speechService from '../src/services/speechService';
 import { useRecordStore } from '../src/store/useRecordStore';
+import {
+  DEFAULT_RECORDING_WAIT_SECONDS,
+  useSettingsStore,
+} from '../src/store/useSettingsStore';
 import type { RecordItem } from '../src/types/record';
 
 jest.mock('../src/db/schema', () => ({
@@ -31,6 +36,10 @@ jest.mock('../src/services/speechService', () => ({
 describe('useRecordStore GPS backfill', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    useSettingsStore.setState({
+      recordingWaitSeconds: DEFAULT_RECORDING_WAIT_SECONDS,
+      isLoaded: true,
+    });
     useRecordStore.setState({
       records: [],
       searchQuery: '',
@@ -143,5 +152,39 @@ describe('useRecordStore GPS backfill', () => {
       locationStatus: 'precise',
     });
     expect(result).toEqual(saved);
+  });
+
+  it('startVoiceSession passes configured silenceTimeoutMs from useSettingsStore', async () => {
+    (speechService.getSpeechPermissionStatus as jest.Mock).mockResolvedValue({
+      granted: true,
+      canAskAgain: true,
+      status: 'granted',
+    });
+    (locationService.startLocationWarmup as jest.Mock).mockReturnValue({
+      getBestSnapshot: jest.fn(),
+      waitForPrecise: jest.fn(),
+      cancel: jest.fn(),
+    });
+    (speechService.startSpeechSession as jest.Mock).mockReturnValue({
+      stop: jest.fn(),
+      cancel: jest.fn(),
+    });
+
+    useSettingsStore.setState({ recordingWaitSeconds: 4 });
+
+    await useRecordStore.getState().startVoiceSession();
+
+    expect(speechService.startSpeechSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        onPartialResult: expect.any(Function),
+        onVolumeChange: expect.any(Function),
+        onComplete: expect.any(Function),
+        onCancel: expect.any(Function),
+        onError: expect.any(Function),
+      }),
+      { silenceTimeoutMs: 4000 }
+    );
+
+    useRecordStore.getState().cancelVoiceSession();
   });
 });
