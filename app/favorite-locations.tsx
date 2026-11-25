@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import * as Clipboard from 'expo-clipboard';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,6 +14,11 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  ClipboardPasteGlyph,
+  GpsTargetGlyph,
+  MapPinGlyph,
+} from '../src/components/GpsActionIcons';
 import { MapPickerModal } from '../src/components/MapPickerModal';
 import type { FavoriteLocation } from '../src/db/favoriteLocationRepository';
 import { useTranslation } from '../src/i18n';
@@ -22,6 +28,8 @@ import {
   formatGpsCoordinates,
   parseGpsCoordinateInput,
 } from '../src/utils/gpsCoordinates';
+
+const SNACKBAR_DURATION_MS = 3000;
 
 export default function FavoriteLocationsScreen() {
   const { t } = useTranslation();
@@ -41,10 +49,32 @@ export default function FavoriteLocationsScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const [isFetchingGps, setIsFetchingGps] = useState(false);
   const [mapPickerVisible, setMapPickerVisible] = useState(false);
+  const [pasteSnackbarError, setPasteSnackbarError] = useState<string | null>(
+    null,
+  );
+  const snackbarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     void loadFavorites();
   }, [loadFavorites]);
+
+  useEffect(() => {
+    return () => {
+      if (snackbarTimerRef.current) {
+        clearTimeout(snackbarTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showPasteSnackbar = (message: string) => {
+    setPasteSnackbarError(message);
+    if (snackbarTimerRef.current) {
+      clearTimeout(snackbarTimerRef.current);
+    }
+    snackbarTimerRef.current = setTimeout(() => {
+      setPasteSnackbarError(null);
+    }, SNACKBAR_DURATION_MS);
+  };
 
   const openCreateModal = () => {
     setEditingItem(null);
@@ -53,6 +83,7 @@ export default function FavoriteLocationsScreen() {
     setFormError(null);
     setIsFetchingGps(false);
     setMapPickerVisible(false);
+    setPasteSnackbarError(null);
     setModalVisible(true);
   };
 
@@ -63,6 +94,7 @@ export default function FavoriteLocationsScreen() {
     setFormError(null);
     setIsFetchingGps(false);
     setMapPickerVisible(false);
+    setPasteSnackbarError(null);
     setModalVisible(true);
   };
 
@@ -99,6 +131,22 @@ export default function FavoriteLocationsScreen() {
     setCoordsInput(formatGpsCoordinates(lat, lng));
     setFormError(null);
     setMapPickerVisible(false);
+  };
+
+  const handlePasteGps = async () => {
+    const raw = await Clipboard.getStringAsync();
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      showPasteSnackbar(t('editor.pasteEmptyClipboard'));
+      return;
+    }
+    const parsed = parseGpsCoordinateInput(trimmed);
+    if (!parsed.valid) {
+      showPasteSnackbar(parsed.error);
+      return;
+    }
+    setCoordsInput(formatGpsCoordinates(parsed.latitude, parsed.longitude));
+    setFormError(null);
   };
 
   const handleSave = async () => {
@@ -343,8 +391,10 @@ export default function FavoriteLocationsScreen() {
                 >
                   {isFetchingGps ? (
                     <ActivityIndicator size="small" color="#2563EB" />
-                  ) : null}
-                  <Text style={styles.gpsActionButtonText}>
+                  ) : (
+                    <GpsTargetGlyph />
+                  )}
+                  <Text style={styles.gpsActionButtonText} numberOfLines={1}>
                     {isFetchingGps ? t('editor.locating') : t('editor.fetchCurrentGps')}
                   </Text>
                 </TouchableOpacity>
@@ -354,8 +404,22 @@ export default function FavoriteLocationsScreen() {
                   onPress={() => setMapPickerVisible(true)}
                   activeOpacity={0.75}
                 >
-                  <Text style={styles.gpsActionButtonText}>
+                  <MapPinGlyph />
+                  <Text style={styles.gpsActionButtonText} numberOfLines={1}>
                     {t('editor.pickOnMap')}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.gpsActionButton}
+                  onPress={() => {
+                    void handlePasteGps();
+                  }}
+                  activeOpacity={0.75}
+                >
+                  <ClipboardPasteGlyph />
+                  <Text style={styles.gpsActionButtonText} numberOfLines={1}>
+                    {t('common.paste')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -365,6 +429,18 @@ export default function FavoriteLocationsScreen() {
               ) : null}
             </ScrollView>
           </View>
+
+          {pasteSnackbarError ? (
+            <View
+              style={[
+                styles.snackbar,
+                { bottom: Math.max(insets.bottom, 16) + 12 },
+              ]}
+              accessibilityLiveRegion="polite"
+            >
+              <Text style={styles.snackbarText}>{pasteSnackbarError}</Text>
+            </View>
+          ) : null}
         </KeyboardAvoidingView>
 
         <MapPickerModal
@@ -548,15 +624,16 @@ const styles = StyleSheet.create({
   },
   gpsActions: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   gpsActionButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 4,
     height: 40,
+    paddingHorizontal: 6,
     borderRadius: 10,
     backgroundColor: '#EFF6FF',
     borderWidth: 1,
@@ -566,12 +643,31 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   gpsActionButtonText: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '600',
     color: '#2563EB',
   },
   errorText: {
     fontSize: 13,
     color: '#DC2626',
+  },
+  snackbar: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    borderRadius: 12,
+    backgroundColor: '#991B1B',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  snackbarText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#FFFFFF',
   },
 });
