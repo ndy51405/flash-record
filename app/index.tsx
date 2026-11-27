@@ -84,6 +84,33 @@ function GearGlyph() {
   );
 }
 
+function FunnelGlyph({ color = '#374151' }: { color?: string }) {
+  return (
+    <View style={styles.funnelGlyph}>
+      <View style={[styles.funnelRim, { backgroundColor: color }]} />
+      <View style={[styles.funnelCone, { borderTopColor: color }]} />
+      <View style={[styles.funnelStem, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
+function CopyGlyph({ color = '#374151' }: { color?: string }) {
+  return (
+    <View style={styles.copyGlyph}>
+      <View style={[styles.copyBack, { borderColor: color }]} />
+      <View style={[styles.copyFront, { borderColor: color }]} />
+    </View>
+  );
+}
+
+function CheckGlyph({ color = '#15803D' }: { color?: string }) {
+  return (
+    <View style={styles.checkGlyph}>
+      <View style={[styles.checkMark, { borderColor: color }]} />
+    </View>
+  );
+}
+
 export default function HomeScreen() {
   const { t, locale } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -336,17 +363,15 @@ export default function HomeScreen() {
             accessibilityRole="button"
             accessibilityLabel={t('home.dateFilterA11y')}
           >
-            <Text
-              style={[
-                styles.dateFilterText,
-                selectedDateKey !== null && styles.dateFilterTextActive,
-              ]}
-              numberOfLines={1}
-            >
-              {selectedDateKey
-                ? formatDateKeyShort(selectedDateKey)
-                : t('home.dateFilter')}
-            </Text>
+            <FunnelGlyph color={selectedDateKey !== null ? '#2563EB' : '#374151'} />
+            {selectedDateKey ? (
+              <Text
+                style={[styles.dateFilterText, styles.dateFilterTextActive]}
+                numberOfLines={1}
+              >
+                {formatDateKeyShort(selectedDateKey)}
+              </Text>
+            ) : null}
           </TouchableOpacity>
           {selectedDateKey !== null ? (
             <TouchableOpacity
@@ -452,9 +477,27 @@ export default function HomeScreen() {
               <View style={styles.sectionHeaderActions}>
                 <TouchableOpacity
                   style={styles.sectionActionChip}
+                  onPress={() => {
+                    void handleCopySection(section.dateKey);
+                  }}
+                  activeOpacity={0.6}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    isCopied ? t('common.copied') : t('home.copyItineraryA11y')
+                  }
+                >
+                  {isCopied ? (
+                    <CheckGlyph color="#15803D" />
+                  ) : (
+                    <CopyGlyph color="#4B5563" />
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.sectionActionChip}
                   onPress={() => handleToggleSectionCollapse(section.dateKey)}
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                  activeOpacity={0.6}
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                   accessibilityRole="button"
                   accessibilityLabel={
                     isCollapsed
@@ -464,28 +507,6 @@ export default function HomeScreen() {
                 >
                   <Text style={styles.sectionActionChipText}>
                     {isCollapsed ? '▸' : '▾'}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.sectionActionChip,
-                    isCopied && styles.sectionActionChipCopied,
-                  ]}
-                  onPress={() => {
-                    void handleCopySection(section.dateKey);
-                  }}
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('home.copyItineraryA11y')}
-                >
-                  <Text
-                    style={[
-                      styles.sectionActionChipText,
-                      isCopied && styles.sectionActionChipTextCopied,
-                    ]}
-                  >
-                    {isCopied ? t('common.copied') : t('common.copy')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -654,21 +675,25 @@ const styles = StyleSheet.create({
   dateFilterGroup: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 38,
     height: 38,
     borderRadius: 10,
     backgroundColor: '#F3F4F6',
-    paddingHorizontal: 10,
     gap: 4,
   },
   dateFilterGroupActive: {
     backgroundColor: '#EFF6FF',
     borderWidth: 1,
     borderColor: '#BFDBFE',
+    paddingHorizontal: 10,
   },
   dateFilterButton: {
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     height: '100%',
+    gap: 5,
   },
   dateFilterText: {
     fontSize: 13,
@@ -783,21 +808,17 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   sectionActionChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: '#E5E7EB',
-  },
-  sectionActionChipCopied: {
-    backgroundColor: '#DCFCE7',
+    minWidth: 28,
+    height: 26,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sectionActionChipText: {
-    fontSize: 12,
+    fontSize: 22,
+    lineHeight: 24,
     fontWeight: '600',
-    color: '#374151',
-  },
-  sectionActionChipTextCopied: {
-    color: '#15803D',
+    color: '#4B5563',
   },
   listContent: {
     paddingBottom: 112,
@@ -920,5 +941,70 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     backgroundColor: '#FFFFFF',
+  },
+  funnelGlyph: {
+    width: 16,
+    height: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  funnelRim: {
+    width: 14,
+    height: 2,
+    borderRadius: 1,
+  },
+  funnelCone: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 6,
+    borderRightWidth: 6,
+    borderTopWidth: 6,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    marginTop: -0.5,
+  },
+  funnelStem: {
+    width: 3,
+    height: 5,
+    marginTop: -1,
+    borderBottomLeftRadius: 1,
+    borderBottomRightRadius: 1,
+  },
+  copyGlyph: {
+    width: 17,
+    height: 17,
+  },
+  copyBack: {
+    position: 'absolute',
+    top: 1,
+    right: 1,
+    width: 10.5,
+    height: 11.5,
+    borderWidth: 1.7,
+    borderRadius: 2,
+  },
+  copyFront: {
+    position: 'absolute',
+    bottom: 1,
+    left: 1,
+    width: 10.5,
+    height: 11.5,
+    borderWidth: 1.7,
+    borderRadius: 2,
+    backgroundColor: '#F9FAFB',
+  },
+  checkGlyph: {
+    width: 17,
+    height: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkMark: {
+    width: 11,
+    height: 6,
+    borderLeftWidth: 2.2,
+    borderBottomWidth: 2.2,
+    transform: [{ rotate: '-45deg' }],
+    marginTop: -2,
   },
 });

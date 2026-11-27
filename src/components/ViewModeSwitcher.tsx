@@ -1,11 +1,49 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from '../i18n';
 
 export interface ViewModeSwitcherProps {
   activeMode: 'list' | 'map';
   bottomOffset?: number;
+}
+
+function ListGlyph({ color }: { color: string }) {
+  return (
+    <View style={styles.listGlyph}>
+      {[0, 1, 2].map((row) => (
+        <View key={row} style={styles.listRow}>
+          <View style={[styles.listDot, { backgroundColor: color }]} />
+          <View style={[styles.listBar, { backgroundColor: color }]} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function MapGlyph({ color }: { color: string }) {
+  return (
+    <View style={styles.mapGlyph}>
+      <View
+        style={[
+          styles.mapPanelLeft,
+          { borderColor: color, transform: [{ skewY: '-10deg' }] },
+        ]}
+      />
+      <View
+        style={[
+          styles.mapPanelMid,
+          { borderColor: color, transform: [{ skewY: '10deg' }] },
+        ]}
+      />
+      <View
+        style={[
+          styles.mapPanelRight,
+          { borderColor: color, transform: [{ skewY: '-10deg' }] },
+        ]}
+      />
+    </View>
+  );
 }
 
 export function ViewModeSwitcher({
@@ -31,14 +69,7 @@ export function ViewModeSwitcher({
         accessibilityLabel={t('viewMode.list')}
         accessibilityState={{ selected: activeMode === 'list' }}
       >
-        <Text
-          style={[
-            styles.label,
-            activeMode === 'list' ? styles.labelActive : styles.labelInactive,
-          ]}
-        >
-          {t('viewMode.list')}
-        </Text>
+        <ListGlyph color={activeMode === 'list' ? '#FFFFFF' : '#4B5563'} />
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -56,14 +87,7 @@ export function ViewModeSwitcher({
         accessibilityLabel={t('viewMode.map')}
         accessibilityState={{ selected: activeMode === 'map' }}
       >
-        <Text
-          style={[
-            styles.label,
-            activeMode === 'map' ? styles.labelActive : styles.labelInactive,
-          ]}
-        >
-          {t('viewMode.map')}
-        </Text>
+        <MapGlyph color={activeMode === 'map' ? '#FFFFFF' : '#4B5563'} />
       </TouchableOpacity>
     </View>
   );
@@ -89,9 +113,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   button: {
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 18,
+    width: 40,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   buttonActive: {
     backgroundColor: '#2563EB',
@@ -99,14 +125,52 @@ const styles = StyleSheet.create({
   buttonInactive: {
     backgroundColor: 'transparent',
   },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
+  listGlyph: {
+    width: 16,
+    height: 14,
+    justifyContent: 'space-between',
   },
-  labelActive: {
-    color: '#FFFFFF',
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
   },
-  labelInactive: {
-    color: '#4B5563',
+  listDot: {
+    width: 2.5,
+    height: 2.5,
+    borderRadius: 1.25,
+  },
+  listBar: {
+    flex: 1,
+    height: 2,
+    borderRadius: 1,
+  },
+  mapGlyph: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: 16,
+    height: 14,
+  },
+  mapPanelLeft: {
+    width: 5.5,
+    height: 12,
+    borderWidth: 1.5,
+    borderRightWidth: 0.75,
+    borderTopLeftRadius: 2,
+    borderBottomLeftRadius: 2,
+  },
+  mapPanelMid: {
+    width: 5,
+    height: 12,
+    borderTopWidth: 1.5,
+    borderBottomWidth: 1.5,
+  },
+  mapPanelRight: {
+    width: 5.5,
+    height: 12,
+    borderWidth: 1.5,
+    borderLeftWidth: 0.75,
+    borderTopRightRadius: 2,
+    borderBottomRightRadius: 2,
   },
 });
